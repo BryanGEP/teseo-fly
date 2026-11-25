@@ -92,13 +92,13 @@ def cmd_base(args):
     # Estadístico comparable al de las moscas modificadas: mediana contra las demás réplicas.
     porrep = pd.DataFrame([{"replica": r.etiqueta, **contra_replicas(r, reps)} for r in reps])
     porrep.to_csv(DIR_SAL / f"linea_base_{args.modo}.csv", index=False)
-    cols = ["pearson", "distancia_z", "distancia_max"] + [f"z_{p}" for p in PRUEBAS] + (["clasificador"] if "clasificador" in df else [])
+    cols = ["pearson", "distancia_z", "distancia_ref", "distancia_max"] + [f"z_{p}" for p in PRUEBAS] + (["clasificador"] if "clasificador" in df else [])
     resumen = {c: {"mediana": float(df[c].median()), "min": float(df[c].min()), "max": float(df[c].max())} for c in cols}
     resumen["n_replicas"], resumen["n_pares"] = len(reps), len(df)
     resumen["por_replica_mediana"] = {c: {"min": float(porrep[c].min()), "max": float(porrep[c].max())}
-                                      for c in ["distancia_z", "distancia_max"] + [f"z_{p}" for p in PRUEBAS]}
+                                      for c in ["distancia_z", "distancia_ref", "distancia_max"] + [f"z_{p}" for p in PRUEBAS]}
     (DIR_SAL / f"linea_base_{args.modo}.json").write_text(json.dumps(resumen, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps({k: v for k, v in resumen.items() if k in ("pearson", "distancia_z", "distancia_max", "clasificador")}, indent=2))
+    print(json.dumps({k: v for k, v in resumen.items() if k in ("pearson", "distancia_z", "distancia_ref", "distancia_max", "clasificador")}, indent=2))
 
 
 def cmd_ajustar(args):
@@ -239,7 +239,7 @@ def cmd_analizar(args):
     pts = []
     for (nivel, tipo, s), d in df.groupby(["nivel", "orden", "semilla"]):
         fila = {"nivel": nivel, "orden": tipo, "semilla": s}
-        for met in ["distancia_z", "distancia_max"]:
+        for met in ["distancia_z", "distancia_ref", "distancia_max"]:
             for u in (1.0, 2.0, 5.0):
                 fila[f"{met}>{u:g}"] = cruce(d.fraccion, d[met], u)
         for p in PRUEBAS:
@@ -272,9 +272,12 @@ def figuras(df, base, pts):
         return np.where(np.asarray(f) == 0, x0, f)
 
     # --- Figura 1: distancia vs fracción
-    fig, axs = plt.subplots(2, 2, figsize=(13, 9), facecolor=fondo, sharex=True)
+    metricas = ["distancia_z", "distancia_ref", "distancia_max"]
+    titulos = {"distancia_z": "Promedio", "distancia_ref": "Promedio, varianza solo de la original",
+               "distancia_max": "Máximo por prueba"}
+    fig, axs = plt.subplots(3, 2, figsize=(13, 13), facecolor=fondo, sharex=True)
     for col, tipo in enumerate(ORDENES_PILOTO):
-        for fila_, met in enumerate(["distancia_z", "distancia_max"]):
+        for fila_, met in enumerate(metricas):
             ax = axs[fila_, col]
             estilo(ax)
             lo, hi = base[met].min(), base[met].max()
@@ -287,11 +290,10 @@ def figuras(df, base, pts):
                 ax.plot(xs(g.mean().index), g.mean(), color=colores[nivel], lw=2, marker="o", ms=4, label=nivel)
             ax.set_xscale("log")
             ax.set_yscale("log")
-            ax.set_title(f"{'Promedio' if met == 'distancia_z' else 'Máximo por prueba'} · orden {tipo.replace('_', ' ')}",
-                         loc="left", fontsize=11, color=tinta)
+            ax.set_title(f"{titulos[met]} · orden {tipo.replace('_', ' ')}", loc="left", fontsize=11, color=tinta)
             if col == 0:
                 ax.set_ylabel("Distancia normalizada (rms z)")
-            if fila_ == 1:
+            if fila_ == len(metricas) - 1:
                 ax.set_xlabel("Fracción de neuronas reemplazadas (0 dibujado a la izquierda)")
                 ticks = [x0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0]
                 ax.set_xticks(ticks, ["0"] + [f"{t:g}" for t in ticks[1:]])
