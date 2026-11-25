@@ -8,6 +8,15 @@ Niveles (de más a menos fiel):
   c) "congelada":  Poisson a su tasa promedio en la batería, sin mirar la entrada.
   d) "silenciada": no dispara nunca.
 
+Variantes de "tasa" (Fase 2, Paso 1 de la segunda tanda; ver notes/fase2.md):
+
+  "tasa_tope"           tasa con tope por neurona = su tasa máxima observada.
+  "tasa_filtrada"       tasa sobre v − v_0 (= g filtrada con 20 ms; ver motor.py).
+  "tasa_filtrada_tope"  las dos cosas.
+
+Las cuatro usan los mismos g y b: el ajuste es sobre medias por condición, y
+filtrar no cambia la media de la entrada.
+
 Ajuste
 ------
 Se usa el registro de la mosca original corriendo la batería
@@ -48,6 +57,7 @@ import pandas as pd
 from .motor import MODOS, ConfigNeuronas
 
 NIVELES = ("tasa", "binaria", "congelada", "silenciada")
+VARIANTES_TASA = ("tasa", "tasa_tope", "tasa_filtrada", "tasa_filtrada_tope")
 
 
 @dataclass
@@ -60,6 +70,8 @@ class ModelosReemplazo:
     theta: np.ndarray      # V
     r_media: np.ndarray    # Hz
     activa: np.ndarray     # bool: disparó en alguna condición
+    r_max: np.ndarray      # Hz: máxima tasa media por condición (tope de "tasa_tope")
+    r2_tasa_tope: np.ndarray  # R² del ajuste ReLU con tope
 
     def guardar(self, ruta):
         np.savez_compressed(ruta, **{k: getattr(self, k) for k in self.__dataclass_fields__})
@@ -76,10 +88,16 @@ class ModelosReemplazo:
         idx = np.asarray(indices, dtype=np.int64)
         if idx.size == 0:
             return c
-        c.modo[idx] = MODOS[nivel]
-        if nivel == "tasa":
+        if nivel in VARIANTES_TASA:
+            c.modo[idx] = MODOS["tasa_filtrada" if "filtrada" in nivel else "tasa"]
             c.g_r[idx], c.b_r[idx] = self.g_r[idx], self.b_r[idx]
-        elif nivel == "binaria":
+            if nivel.endswith("_tope"):
+                c.tope[idx] = self.r_max[idx]
+            return c
+        if nivel not in MODOS:
+            raise ValueError(f"Nivel desconocido: {nivel}")
+        c.modo[idx] = MODOS[nivel]
+        if nivel == "binaria":
             c.r_fija[idx], c.theta[idx] = self.r_bin[idx], self.theta[idx]
         elif nivel == "congelada":
             c.r_fija[idx] = self.r_media[idx]
@@ -117,6 +135,9 @@ def ajustar(R: np.ndarray, E: np.ndarray, iteraciones: int = 10) -> ModelosReemp
     ss_res = ((Y - pred) ** 2).sum(0)
     ss_tot = ((Y - Y.mean(0)) ** 2).sum(0)
     r2 = np.where(activa & (ss_tot > 0), 1 - ss_res / np.where(ss_tot > 0, ss_tot, 1), np.nan)
+    r_max = R.max(axis=0).astype(np.float64)
+    ss_res_t = ((Y - np.minimum(pred, r_max)) ** 2).sum(0)
+    r2_t = np.where(activa & (ss_tot > 0), 1 - ss_res_t / np.where(ss_tot > 0, ss_tot, 1), np.nan)
 
     # --- binaria: mejor escalón
     orden = np.argsort(X, axis=0, kind="stable")
@@ -136,7 +157,7 @@ def ajustar(R: np.ndarray, E: np.ndarray, iteraciones: int = 10) -> ModelosReemp
     theta = (x_on + x_off) / 2
     r_bin = np.where(activa, r_bin, 0.0)
 
-    return ModelosReemplazo(g, b, r2, r_bin, theta, r_media, activa)
+    return ModelosReemplazo(g, b, r2, r_bin, theta, r_media, activa, r_max, r2_t)
 
 
 # ---------------------------------------------------------------- elegibles y órdenes

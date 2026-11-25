@@ -66,6 +66,25 @@ def test_inactivas_y_congelada():
     assert c.modo[1] == MODOS["congelada"] and c.r_fija[1] == 7.0 and c.modo[0] == 0
 
 
+def test_variantes_tasa():
+    from teseo.motor import SIN_TOPE, _compactar
+
+    rng = np.random.default_rng(3)
+    X = rng.uniform(0, 0.01, (C, 4))
+    Y = np.maximum(0, 5000 * X - 10) + rng.normal(0, 1, (C, 4)).clip(0)
+    m = ajustar(Y, X)
+    assert np.allclose(m.r_max, Y.max(axis=0))
+    assert np.all(m.r2_tasa_tope[m.activa] >= m.r2_tasa[m.activa] - 1e-12)  # el tope solo quita error
+    idx = [0, 2]
+    for var, interno, con_tope in (("tasa", 1, False), ("tasa_tope", 1, True),
+                                   ("tasa_filtrada", 4, False), ("tasa_filtrada_tope", 4, True)):
+        modo_i, a, b, c = _compactar(m.configurar(var, idx))
+        assert np.all(modo_i[idx] == interno) and modo_i[1] == 0 and modo_i[3] == 0
+        assert np.allclose(a[idx], m.g_r[idx] * 1e-3) and np.allclose(b[idx], m.b_r[idx])
+        esperado = m.r_max[idx] if con_tope else np.full(len(idx), SIN_TOPE)
+        assert np.allclose(c[idx], esperado)
+
+
 if __name__ == "__main__":
     for nombre, f in list(globals().items()):
         if nombre.startswith("test_"):
