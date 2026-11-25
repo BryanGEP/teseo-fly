@@ -19,6 +19,8 @@ inflarían el acuerdo de forma artificial.
    `distancia_por_prueba` calcula lo mismo dentro de cada prueba de la batería,
    y `distancia_max` toma el máximo. Así un daño concentrado en un solo
    circuito no se diluye entre las ~2 200 características de toda la batería.
+   `distancia_ref` usa solo la varianza de A (la referencia) en ambos términos:
+   una candidata más ruidosa no puede reducir su distancia por ser ruidosa.
 3. `clasificador`: regresión logística (L2, sobre componentes principales)
    que intenta adivinar, ensayo por ensayo, si viene de A o de B. Validación
    cruzada estratificada repetida. Precisión ~0,5 = indistinguibles.
@@ -45,13 +47,20 @@ def pearson(a: ResultadoBateria, b: ResultadoBateria) -> float:
     return float(np.corrcoef(ha, hb)[0, 1])
 
 
-def distancia_z(a: ResultadoBateria, b: ResultadoBateria, piso_hz: float | None = None, detalle: bool = False):
+def distancia_z(a: ResultadoBateria, b: ResultadoBateria, piso_hz: float | None = None, detalle: bool = False,
+                solo_ref: bool = False):
+    """rms z entre A y B. Con `solo_ref=True` la varianza de B se toma igual a la de A.
+
+    Así una candidata más ruidosa que la original no "se abarata" su propia
+    distancia: la pregunta pasa a ser "¿cabe la media de B en la variabilidad de A?".
+    """
     act = _alinear(a, b)
     na, nb = a.tasas.shape[1], b.tasas.shape[1]
     if piso_hz is None:
         piso_hz = 1000.0 / a.meta.get("t_run_ms", 1000.0)  # 1 spike de diferencia
     ma, mb = a.tasas.mean(axis=1), b.tasas.mean(axis=1)
-    va, vb = a.tasas.var(axis=1, ddof=1), b.tasas.var(axis=1, ddof=1)
+    va = a.tasas.var(axis=1, ddof=1)
+    vb = va if solo_ref else b.tasas.var(axis=1, ddof=1)
     var = va / na + vb / nb + piso_hz**2 * (1 / na + 1 / nb) / 2
     z = (ma - mb) / np.sqrt(var)
     valor = float(np.sqrt(np.mean(z[act] ** 2)))
@@ -142,6 +151,7 @@ def comparar(a: ResultadoBateria, b: ResultadoBateria, clasificar: bool = True, 
     out = {
         "pearson": pearson(a, b),
         "distancia_z": distancia_z(a, b),
+        "distancia_ref": distancia_z(a, b, solo_ref=True),
         "distancia_max": max(por_prueba.values()),
         **{f"z_{p}": v for p, v in por_prueba.items()},
         "n_caracteristicas": int(_alinear(a, b).sum()),
