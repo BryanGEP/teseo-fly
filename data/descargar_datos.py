@@ -4,8 +4,11 @@ Los archivos vienen del repositorio philshiu/Drosophila_brain_model, fijado
 al mismo commit que el submódulo en external/. Se verifica el SHA-256 de cada
 archivo para que todos trabajemos con exactamente los mismos datos.
 
+Además descarga las anotaciones de neuronas de FlyWire (Schlegel et al. 2024),
+que se usan para saber qué neuronas son motoras y descendentes.
+
 Uso:
-    python data/descargar_datos.py            # versión 630 (la del paper)
+    python data/descargar_datos.py            # versión 630 (la del paper) + anotaciones
     python data/descargar_datos.py --v783     # agrega la versión pública 783
 
 Si ya inicializaste el submódulo, los archivos se copian de ahí en vez de
@@ -23,6 +26,9 @@ from pathlib import Path
 COMMIT = "91bdd1e7dcf193f3e7ca5a8933497fcef63b7960"
 URL_BASE = f"https://raw.githubusercontent.com/philshiu/Drosophila_brain_model/{COMMIT}/"
 
+COMMIT_ANOT = "a83b2776d60d5764cef36b927f5f9679c16c47a2"
+URL_ANOT = f"https://raw.githubusercontent.com/flyconnectome/flywire_annotations/{COMMIT_ANOT}/supplemental_files/"
+
 DIR_DATOS = Path(__file__).resolve().parent
 DIR_SUBMODULO = DIR_DATOS.parent / "external" / "Drosophila_brain_model"
 
@@ -35,7 +41,12 @@ ARCHIVOS = {
         "Completeness_783.csv": "bbb847a4cc2caaa7a16349722d220c087317b946d148d4d592d94d250617a311",
         "Connectivity_783.parquet": "efeb23fb99098e9c390f6869969b2a121a2ee92c833cfc45ecb2c1d8e1af0347",
     },
+    # IDs de la versión 783; ~76 % coincide con la 630 (neuronas no editadas entre versiones).
+    "anotaciones": {
+        "Supplemental_file1_neuron_annotations.tsv": "b214970b55d2fbe0853bba536fdcb9e28730f4eb7ab06f600491df795da683cd",
+    },
 }
+URLS = {"630": URL_BASE, "783": URL_BASE, "anotaciones": URL_ANOT}
 
 
 def _contenido_canonico(ruta: Path) -> bytes:
@@ -53,7 +64,7 @@ def sha256(ruta: Path) -> str:
     return hashlib.sha256(_contenido_canonico(ruta)).hexdigest()
 
 
-def obtener(nombre: str, hash_esperado: str) -> None:
+def obtener(nombre: str, hash_esperado: str, url_base: str = URL_BASE) -> None:
     destino = DIR_DATOS / nombre
     if destino.is_file() and sha256(destino) == hash_esperado:
         print(f"[ok]        {nombre} (ya existe)")
@@ -67,7 +78,7 @@ def obtener(nombre: str, hash_esperado: str) -> None:
 
     print(f"[descarga]  {nombre} ...", flush=True)
     tmp = destino.with_suffix(destino.suffix + ".part")
-    with urllib.request.urlopen(URL_BASE + nombre) as r, open(tmp, "wb") as f:
+    with urllib.request.urlopen(url_base + nombre) as r, open(tmp, "wb") as f:
         shutil.copyfileobj(r, f)
     if sha256(tmp) != hash_esperado:
         tmp.unlink()
@@ -81,10 +92,10 @@ def main() -> None:
     ap.add_argument("--v783", action="store_true", help="descargar también la versión 783 de FlyWire")
     args = ap.parse_args()
 
-    versiones = ["630"] + (["783"] if args.v783 else [])
-    for v in versiones:
-        for nombre, h in ARCHIVOS[v].items():
-            obtener(nombre, h)
+    grupos = ["630", "anotaciones"] + (["783"] if args.v783 else [])
+    for g in grupos:
+        for nombre, h in ARCHIVOS[g].items():
+            obtener(nombre, h, URLS[g])
 
 
 if __name__ == "__main__":

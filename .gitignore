@@ -19,6 +19,7 @@ env/
 # --- Datos pesados (se descargan con data/descargar_datos.py) ---
 data/**/*.parquet
 data/**/*.csv
+data/**/*.tsv
 data/**/*.pickle
 data/**/*.zip
 data/**/*.h5
