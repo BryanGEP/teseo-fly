@@ -18,7 +18,6 @@ import argparse
 import itertools
 import json
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -96,8 +95,8 @@ def figura(replicas, modificadas, df_m, ruta):
             ax.scatter(x, v, s=22, color=color, alpha=0.8, edgecolors="#fcfcfb", linewidths=0.8, zorder=3)
             ax.hlines(np.median(v), g_i - 0.25, g_i + 0.25, color=tinta, lw=1.5, zorder=4)
         ax.set_xticks(range(len(grupos)), ["original\nvs original", "sin azúcar\n50 %", "sin azúcar\n100 %"], fontsize=8)
-        ax.set_title(titulo, loc="left", fontsize=10, color=tinta)
-        ax.text(0, 1.0, nota, transform=ax.transAxes, fontsize=7, color=tinta2, va="bottom")
+        ax.set_title(titulo, loc="left", fontsize=10, color=tinta, pad=16)
+        ax.text(0, 1.015, nota, transform=ax.transAxes, fontsize=8, color=tinta2, va="bottom")
         if m == "distancia_z":
             ax.set_yscale("log")
             ax.axhline(1, color=tinta2, lw=0.8, ls="--")
@@ -126,7 +125,6 @@ def main():
     ap.add_argument("--forzar", action="store_true", help="ignorar la caché de moscas")
     args = ap.parse_args()
     DIR_SAL.mkdir(parents=True, exist_ok=True)
-    t0 = time.perf_counter()
 
     sal = salidas()
     sal.to_csv(DIR_SAL / "salidas.csv", index=False)
@@ -170,7 +168,8 @@ def main():
 
     meta = {"semilla": SEMILLA, "n_replicas": args.n_replicas, "n_run": args.n_run, "t_run_ms": args.t_run,
             "n_condiciones": len(replicas[0].condiciones), "n_salidas": int(len(sal)),
-            "silenciadas_50": [int(x) for x in mitad], "tiempo_total_s": round(time.perf_counter() - t0, 1),
+            "silenciadas_50": [int(x) for x in mitad],
+            "tiempo_simulacion_total_s": round(sum(r.meta.get("total_s", 0) for r in [*replicas, *modificadas.values()]), 1),
             "tiempos_moscas_s": {r.etiqueta: r.meta.get("total_s") for r in [*replicas, *modificadas.values()]},
             "backend": replicas[0].meta.get("backend"), "resumen": resumen}
     (DIR_SAL / "resumen.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
