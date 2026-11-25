@@ -1,0 +1,98 @@
+{
+  "semilla": 20261124,
+  "n_replicas": 6,
+  "n_run": 20,
+  "t_run_ms": 1000,
+  "n_condiciones": 32,
+  "n_salidas": 1173,
+  "silenciadas_50": [
+    720575940611875570,
+    720575940616885538,
+    720575940617937543,
+    720575940620900446,
+    720575940621502051,
+    720575940630233916,
+    720575940632889389,
+    720575940633143833,
+    720575940637568838,
+    720575940639198653
+  ],
+  "tiempo_simulacion_total_s": 1454.1,
+  "tiempos_moscas_s": {
+    "original_s0": 177.7,
+    "original_s1": 177.7,
+    "original_s2": 178.2,
+    "original_s3": 181.0,
+    "original_s4": 181.9,
+    "original_s5": 181.2,
+    "sin_azucar_50": 188.7,
+    "sin_azucar_100": 187.7
+  },
+  "backend": "standalone",
+  "resumen": {
+    "línea base": {
+      "pearson": {
+        "mediana": 0.9993814005483992,
+        "min": 0.9991300927744392,
+        "max": 0.99957467651037
+      },
+      "distancia_z": {
+        "mediana": 0.8348791461855296,
+        "min": 0.7542496542547169,
+        "max": 0.8908426995369497
+      },
+      "clasificador": {
+        "mediana": 0.49250000000000005,
+        "min": 0.32625000000000004,
+        "max": 0.5750000000000001
+      },
+      "n_comparaciones": 15
+    },
+    "sin_azucar_50": {
+      "pearson": {
+        "mediana": 0.8751407839547374,
+        "min": 0.8743994624370528,
+        "max": 0.8761869138720121
+      },
+      "distancia_z": {
+        "mediana": 12.69820352991282,
+        "min": 12.51940687736892,
+        "max": 12.798287386186876
+      },
+      "clasificador": {
+        "mediana": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "n_comparaciones": 6,
+      "detectado": {
+        "pearson": true,
+        "distancia_z": true,
+        "clasificador": true
+      }
+    },
+    "sin_azucar_100": {
+      "pearson": {
+        "mediana": 0.5842804191590525,
+        "min": 0.5811796933052112,
+        "max": 0.586263199734216
+      },
+      "distancia_z": {
+        "mediana": 26.492503076889818,
+        "min": 25.80462725898938,
+        "max": 26.78962796033383
+      },
+      "clasificador": {
+        "mediana": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "n_comparaciones": 6,
+      "detectado": {
+        "pearson": true,
+        "distancia_z": true,
+        "clasificador": true
+      }
+    }
+  }
+}
