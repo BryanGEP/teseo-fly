@@ -264,6 +264,9 @@ class MoscaCompilada:
         device.build(directory=str(self.dir), compile=True, run=False, with_output=False)
 
         self._dev = device
+        # Referencias fuertes: las vistas de Brian solo guardan weakrefs a sus grupos, y
+        # al construir otro binario en el mismo proceso los grupos se liberarían.
+        self._objetos = (net, neu, syn, mon, est, s_est)
         self._vistas = {"rates": est.rates, "rfc": neu.rfc, "modo_i": neu.modo_i, "a_r": neu.a_r, "b_r": neu.b_r,
                         "c_r": neu.c_r}
         self._arch_i = device.get_array_filename(mon.variables["i"])
