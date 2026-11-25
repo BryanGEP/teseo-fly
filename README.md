@@ -35,10 +35,11 @@ activación y silenciamiento del paper.
 | 0 | Base del repo y reproducción de un resultado del paper (azúcar → MN9) | ✅ hecho |
 | 1A | Acelerar la simulación (C++ compilado en WSL, ~17× más rápido) | ✅ hecho |
 | 1B | Batería de comportamientos, "huella" de la mosca y métricas de identidad | ✅ hecho |
-| 2 | Reemplazos graduales | pendiente |
+| 2 | Reemplazos graduales: 4 niveles de neurona simplificada, órdenes y barrido piloto | ✅ piloto hecho |
+| 2b | Barrido completo (más fino bajo el 1 %, 4 órdenes, 3 semillas) | pendiente |
 
 Bitácoras: [`notes/fase0.md`](notes/fase0.md), [`notes/fase1_velocidad.md`](notes/fase1_velocidad.md),
-[`notes/fase1.md`](notes/fase1.md).
+[`notes/fase1.md`](notes/fase1.md), [`notes/fase2.md`](notes/fase2.md).
 
 ## Estructura
 
@@ -113,6 +114,14 @@ python experiments/fase0_azucar_mn9.py
 # Fase 1: velocidad y calibración de "la misma mosca"
 python experiments/fase1_velocidad.py --help
 python experiments/fase1_identidad.py
+
+# Fase 2: neuronas de reemplazo y barrido piloto (en WSL)
+python experiments/fase2_teseo.py base --modo rapido --n 12
+python experiments/fase2_teseo.py ajustar
+python experiments/fase2_teseo.py validar
+python experiments/fase2_teseo.py piloto --estimar   # estima el tiempo antes de lanzar
+python experiments/fase2_teseo.py piloto
+python experiments/fase2_teseo.py analizar
 
 # versión rápida para probar (pocos minutos)
 python experiments/fase0_azucar_mn9.py --t-run 250 --n-run 10 --freqs 50 100 150 200
