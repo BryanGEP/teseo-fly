@@ -28,22 +28,29 @@ DIR_SUBMODULO = DIR_DATOS.parent / "external" / "Drosophila_brain_model"
 
 ARCHIVOS = {
     "630": {
-        "2023_03_23_completeness_630_final.csv": "479ed718404e7b1d898ee9a353410f481e6ed7694c30f579a7c2699f1c708a5d",
+        "2023_03_23_completeness_630_final.csv": "e6b71e17671a9bdb05f55e4bc6774640a1418cb7a05125e0fc994ad40f9bfdfb",
         "2023_03_23_connectivity_630_final.parquet": "94db8c650533bc36ffa3223f2e62325d5648b8d6bd31c3a4e1c804628c7557b3",
     },
     "783": {
-        "Completeness_783.csv": "52b0ac6094cd32c546f8d4c341e094376f48f4e791f8db9b166de5dff8199ea4",
+        "Completeness_783.csv": "bbb847a4cc2caaa7a16349722d220c087317b946d148d4d592d94d250617a311",
         "Connectivity_783.parquet": "efeb23fb99098e9c390f6869969b2a121a2ee92c833cfc45ecb2c1d8e1af0347",
     },
 }
 
 
+def _contenido_canonico(ruta: Path) -> bytes:
+    """Bytes del archivo; en CSV se normaliza CRLF -> LF.
+
+    En Windows, git (core.autocrlf) convierte los CSV del submódulo a CRLF, lo
+    que cambia el hash sin cambiar los datos. Los hashes de ARCHIVOS son los
+    del archivo original en GitHub (LF).
+    """
+    datos = ruta.read_bytes()
+    return datos.replace(b"\r\n", b"\n") if ruta.suffix == ".csv" else datos
+
+
 def sha256(ruta: Path) -> str:
-    h = hashlib.sha256()
-    with open(ruta, "rb") as f:
-        for bloque in iter(lambda: f.read(1 << 20), b""):
-            h.update(bloque)
-    return h.hexdigest()
+    return hashlib.sha256(_contenido_canonico(ruta)).hexdigest()
 
 
 def obtener(nombre: str, hash_esperado: str) -> None:
@@ -54,7 +61,7 @@ def obtener(nombre: str, hash_esperado: str) -> None:
 
     origen_local = DIR_SUBMODULO / nombre
     if origen_local.is_file() and sha256(origen_local) == hash_esperado:
-        shutil.copyfile(origen_local, destino)
+        destino.write_bytes(_contenido_canonico(origen_local))
         print(f"[copiado]   {nombre} (desde el submódulo)")
         return
 
