@@ -1,0 +1,188 @@
+"""Batería de comportamientos de referencia: qué tiene que seguir haciendo "la mosca".
+
+Cada prueba es un circuito sensoriomotor descrito por Shiu et al. (2024):
+un grupo de neuronas sensoriales estimulado a varias frecuencias (curva
+dosis-respuesta), opcionalmente con un segundo grupo a tasa fija, y un conjunto
+de neuronas de salida que se miden.
+
+Neuronas de salida (para TODAS las pruebas):
+  * todas las neuronas `descending` y `motor` de las anotaciones de FlyWire
+    (Schlegel et al. 2024) cuyo ID existe en la versión 630 del modelo, y
+  * las lecturas nombradas del paper (MN9 ×2, aBN1, aDN1, aDN2), aunque no
+    sean motoras ni descendentes.
+
+La huella de una mosca es el vector de tasas medias de todas las salidas en
+todas las condiciones (ver `teseo.identidad`).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from functools import lru_cache
+
+import numpy as np
+import pandas as pd
+
+from . import DIR_DATOS
+from . import neuronas as N
+
+ARCHIVO_ANOTACIONES = "Supplemental_file1_neuron_annotations.tsv"
+
+LECTURAS = {
+    "MN9": N.MN9,
+    "MN9_contra": N.MN9_CONTRALATERAL,
+    "aBN1": N.ABN1,
+    "aDN1": N.ADN1,
+    "aDN2": N.ADN2,
+}
+
+
+@dataclass(frozen=True)
+class Prueba:
+    nombre: str
+    descripcion: str
+    estimulo: tuple            # neuronas estimuladas a frecuencia variable
+    freqs: tuple               # Hz
+    lecturas: tuple            # nombres de LECTURAS para la curva dosis-respuesta
+    fijo: tuple = ()           # neuronas a tasa fija (p. ej. azúcar en la prueba de amargo)
+    tasa_fija: float = 0.0     # Hz
+
+    def condiciones(self):
+        """[(nombre_condición, {flywire_id: Hz})] de esta prueba."""
+        out = []
+        for f in self.freqs:
+            tasas = {n: float(f) for n in self.estimulo}
+            tasas.update({n: self.tasa_fija for n in self.fijo})
+            out.append((f"{self.nombre}@{f}Hz", tasas))
+        return out
+
+
+BATERIA = (
+    Prueba("azucar", "GRN de azúcar → MN9 (extensión de probóscide; Fig. 1)",
+           tuple(N.AZUCAR_DER), (20, 40, 60, 80, 100, 150, 200), ("MN9", "MN9_contra")),
+    Prueba("amargo", "GRN de amargo inhiben la respuesta de MN9 al azúcar (azúcar fijo a 100 Hz; Fig. 3A)",
+           tuple(N.AMARGO_DER), (0, 20, 40, 80, 120, 160, 200), ("MN9", "MN9_contra"),
+           fijo=tuple(N.AZUCAR_DER), tasa_fija=100.0),
+    Prueba("agua", "GRN de agua → MN9 (Fig. 4)",
+           tuple(N.AGUA_DER), (40, 80, 120, 160, 200, 260), ("MN9", "MN9_contra")),
+    Prueba("jo_ce", "JON-CE → aBN1 (aseo de antena; Fig. 5G)",
+           tuple(N.JON_CE), (40, 80, 120, 160, 200, 220), ("aBN1", "aDN1", "aDN2")),
+    Prueba("jo_todas", "Todas las JON → descendentes aDN1/aDN2 (aseo de antena; Fig. 5B-D)",
+           tuple(N.JON_TODAS), (40, 80, 120, 160, 200, 220), ("aDN1", "aDN2", "aBN1")),
+)
+
+
+def condiciones(bateria=BATERIA):
+    return [c for p in bateria for c in p.condiciones()]
+
+
+def candidatos(bateria=BATERIA):
+    """Todas las neuronas que alguna condición estimula (para compilar una vez)."""
+    return list(dict.fromkeys(n for p in bateria for n in (*p.estimulo, *p.fijo)))
+
+
+@lru_cache(maxsize=1)
+def anotaciones() -> pd.DataFrame:
+    ruta = DIR_DATOS / ARCHIVO_ANOTACIONES
+    if not ruta.is_file():
+        raise FileNotFoundError(f"Falta {ruta}. Ejecuta: python data/descargar_datos.py")
+    cols = ["root_id", "super_class", "cell_class", "cell_type", "side"]
+    return pd.read_csv(ruta, sep="\t", usecols=cols, dtype={"root_id": "int64"}, low_memory=False)
+
+
+@lru_cache(maxsize=1)
+def salidas() -> pd.DataFrame:
+    """Neuronas de salida medidas: flywire_id, clase, tipo, lado, nombre (si es lectura)."""
+    from .simulacion import RUTA_COMP_630
+
+    ids_630 = set(pd.read_csv(RUTA_COMP_630, index_col=0).index.astype("int64"))
+    a = anotaciones()
+    s = a[a.super_class.isin(["descending", "motor"]) & a.root_id.isin(ids_630)]
+    s = s.rename(columns={"root_id": "flywire_id", "super_class": "clase", "cell_type": "tipo", "side": "lado"})
+    s = s[["flywire_id", "clase", "tipo", "lado"]].copy()
+    nombres = {v: k for k, v in LECTURAS.items()}
+    faltan = [i for i in LECTURAS.values() if i not in set(s.flywire_id)]
+    extra = a[a.root_id.isin(faltan)].set_index("root_id")
+    filas = [{"flywire_id": i, "clase": extra.super_class.get(i, "sin_anotar") if i in extra.index else "sin_anotar",
+              "tipo": extra.cell_type.get(i, "") if i in extra.index else "", "lado": ""} for i in faltan]
+    s = pd.concat([s, pd.DataFrame(filas)], ignore_index=True)
+    s["nombre"] = s.flywire_id.map(nombres).fillna("")
+    return s.sort_values(["clase", "flywire_id"]).reset_index(drop=True)
+
+
+@dataclass
+class ResultadoBateria:
+    """Tasas por ensayo de todas las salidas en todas las condiciones.
+
+    tasas[c, k, j] = tasa [Hz] de la salida j en el ensayo k de la condición c.
+    """
+    tasas: np.ndarray
+    condiciones: list
+    salidas: np.ndarray        # flywire_id de cada columna
+    etiqueta: str = ""
+    meta: dict = field(default_factory=dict)
+
+    def huella(self) -> np.ndarray:
+        """Vector (condiciones × salidas) de tasas medias entre ensayos."""
+        return self.tasas.mean(axis=1).ravel()
+
+    def guardar(self, ruta):
+        np.savez_compressed(ruta, tasas=self.tasas.astype(np.float32), condiciones=np.array(self.condiciones),
+                            salidas=self.salidas, etiqueta=self.etiqueta, meta=np.array([repr(self.meta)]))
+
+    @classmethod
+    def cargar(cls, ruta):
+        import ast
+
+        d = np.load(ruta, allow_pickle=False)
+        return cls(d["tasas"].astype(float), list(d["condiciones"]), d["salidas"], str(d["etiqueta"]),
+                   ast.literal_eval(str(d["meta"][0])))
+
+    def curva(self, prueba: Prueba, lectura: str) -> pd.DataFrame:
+        j = int(np.flatnonzero(self.salidas == LECTURAS[lectura])[0])
+        filas = []
+        for f in prueba.freqs:
+            c = self.condiciones.index(f"{prueba.nombre}@{f}Hz")
+            x = self.tasas[c, :, j]
+            filas.append({"prueba": prueba.nombre, "lectura": lectura, "freq": f, "media": x.mean(), "de": x.std(ddof=1)})
+        return pd.DataFrame(filas)
+
+
+def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: float = 1000,
+                   silenciar=(), bateria=BATERIA, n_proc: int = 0, backend: str = "auto", verbose: int = 1) -> ResultadoBateria:
+    """Corre toda la batería sobre una mosca (opcionalmente con neuronas silenciadas)."""
+    import time
+
+    from brian2 import Hz, ms
+
+    from .simulacion import Experimento, correr_experimentos, parametros_shiu
+
+    sal = salidas()
+    ids = sal.flywire_id.to_numpy()
+    conds = condiciones(bateria)
+    # Cada condición se traduce a un Experimento: el grupo más grande va en
+    # neu_exc (tasa r_poi) y, si hay otro, en neu_exc2 (tasa r_poi2).
+    exps = []
+    for nombre, tasas_hz in conds:
+        por_tasa = {}
+        for n, r in tasas_hz.items():
+            por_tasa.setdefault(r, []).append(n)
+        grupos = sorted(por_tasa.items(), key=lambda kv: -len(kv[1]))
+        if len(grupos) > 2:
+            raise ValueError("Cada condición admite a lo sumo dos tasas distintas")
+        (r1, g1), (r2, g2) = grupos[0], (grupos[1] if len(grupos) > 1 else (0.0, []))
+        p = parametros_shiu(t_run=t_run_ms * ms, n_run=n_run, r_poi=r1 * Hz, r_poi2=r2 * Hz)
+        exps.append(Experimento(nombre, g1, p, neu_exc2=g2, neu_slnc=list(silenciar)))
+
+    t0 = time.time()
+    df, pared, backend_usado = correr_experimentos(exps, semilla_base=semilla_base, n_proc=n_proc, backend=backend, verbose=verbose)
+    t_s = t_run_ms / 1000
+    pos = {int(i): j for j, i in enumerate(ids)}
+    df = df[df.flywire_id.isin(pos)]
+    tasas = np.zeros((len(conds), n_run, len(ids)))
+    ci = {n: c for c, (n, _) in enumerate(conds)}
+    cuenta = df.groupby(["exp_name", "trial", "flywire_id"]).size()
+    for (e, k, f), v in cuenta.items():
+        tasas[ci[e], int(k), pos[int(f)]] = v / t_s
+    meta = {"semilla_base": semilla_base, "n_run": n_run, "t_run_ms": t_run_ms, "silenciar": [int(x) for x in silenciar],
+            "backend": backend_usado, "pared_s": round(pared, 1), "total_s": round(time.time() - t0, 1)}
+    return ResultadoBateria(tasas, [n for n, _ in conds], ids, etiqueta, meta)
