@@ -1,0 +1,27 @@
+{
+  "registro_identico_a_fase1": true,
+  "n_elegibles": 126021,
+  "n_elegibles_activas": 1068,
+  "frac_elegibles_activas": 0.008474778013188277,
+  "r2_tasa": {
+    "mediana": 0.9842806633331841,
+    "p10": 0.27359196054166957,
+    "p90": 0.9997449482385627,
+    "frac_mayor_0.9": 0.7425093632958801
+  },
+  "r_media_activas_hz": {
+    "mediana": 0.9828125000931323,
+    "max": 58.41718864440918
+  },
+  "activas_por_clase": {
+    "central": 803,
+    "sin_anotar": 213,
+    "ascending": 27,
+    "visual_centrifugal": 8,
+    "optic": 6,
+    "sensory": 5,
+    "visual_projection": 5,
+    "endocrine": 1
+  },
+  "tiempo_s": 279.3
+}
