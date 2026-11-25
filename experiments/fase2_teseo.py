@@ -122,6 +122,8 @@ def cmd_ajustar(args):
         "frac_elegibles_activas": float(act.mean()),
         "r2_tasa": {"mediana": float(np.median(r2)), "p10": float(np.percentile(r2, 10)), "p90": float(np.percentile(r2, 90)),
                     "frac_mayor_0.9": float(np.mean(r2 > 0.9))},
+        "r2_tasa_tope": {"mediana": float(np.nanmedian(m.r2_tasa_tope[e][act])),
+                         "p10": float(np.nanpercentile(m.r2_tasa_tope[e][act], 10))},
         "r_media_activas_hz": {"mediana": float(np.median(m.r_media[e][act])), "max": float(m.r_media[e][act].max())},
         "activas_por_clase": t.set_index("indice").loc[e[act]].clase.value_counts().to_dict(),
         "tiempo_s": round(time.perf_counter() - t0, 1),
