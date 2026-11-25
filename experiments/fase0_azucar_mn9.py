@@ -31,7 +31,7 @@ from brian2 import Hz, ms
 
 from teseo import DIR_RESULTADOS
 from teseo import neuronas as N
-from teseo.simulacion import Experimento, correr_experimentos, n_proc_seguro, parametros_shiu, tasas
+from teseo.simulacion import Experimento, correr_experimentos, parametros_shiu, tasas
 
 SEMILLA = 20261124
 
@@ -85,18 +85,18 @@ def main() -> None:
     ap.add_argument("--n-run", type=int, default=30, help="ensayos por frecuencia (paper: 30)")
     ap.add_argument("--freqs", type=int, nargs="+", default=list(range(10, 201, 10)))
     ap.add_argument("--semilla", type=int, default=SEMILLA)
-    ap.add_argument("--n-proc", type=int, default=0, help="procesos en paralelo (0 = según RAM libre)")
+    ap.add_argument("--n-proc", type=int, default=0, help="procesos en paralelo (0 = automático)")
+    ap.add_argument("--backend", default="auto", choices=["auto", "standalone", "numpy", "cython"])
     ap.add_argument("--salida", type=Path, default=DIR_RESULTADOS / "fase0")
     args = ap.parse_args()
 
     args.salida.mkdir(parents=True, exist_ok=True)
-    n_proc = args.n_proc or n_proc_seguro()
     exps = [Experimento(f"azucarR_{f}Hz", N.AZUCAR_DER, parametros_shiu(r_poi=f * Hz, t_run=args.t_run * ms, n_run=args.n_run))
             for f in args.freqs]
-    print(f">>> {len(exps)} frecuencias × {args.n_run} ensayos de {args.t_run:.0f} ms, {n_proc} procesos", flush=True)
+    print(f">>> {len(exps)} frecuencias × {args.n_run} ensayos de {args.t_run:.0f} ms", flush=True)
 
-    df_spk, pared = correr_experimentos(exps, semilla_base=args.semilla, n_proc=n_proc)
-    print(f">>> Tiempo de pared: {pared:.0f} s", flush=True)
+    df_spk, pared, backend = correr_experimentos(exps, semilla_base=args.semilla, n_proc=args.n_proc, backend=args.backend)
+    print(f">>> Tiempo de pared: {pared:.0f} s (backend {backend})", flush=True)
     df_spk.to_parquet(args.salida / "azucar_mn9_spikes.parquet", compression="brotli")
 
     t_s = args.t_run / 1000
@@ -108,14 +108,16 @@ def main() -> None:
     activas = (cuentas >= 1).groupby(level=0).sum()
     activas.index = activas.index.str.extract(r"_(\d+)Hz")[0].astype(int).values
 
-    n_neuronas = len(pd.read_csv(Path(__file__).resolve().parents[1] / "data/2023_03_23_completeness_630_final.csv", index_col=0))
+    from teseo.simulacion import RUTA_COMP_630
+
+    n_neuronas = len(pd.read_csv(RUTA_COMP_630, index_col=0))
     import brian2
     meta = {
         "experimento": "fase0_azucar_mn9", "fecha": time.strftime("%Y-%m-%d %H:%M"),
         "semilla": args.semilla, "t_run_ms": args.t_run, "n_run": args.n_run, "freqs_hz": args.freqs,
-        "n_neuronas": n_neuronas, "n_proc": n_proc, "tiempo_pared_s": round(pared, 1),
-        "seg_cpu_por_seg_simulado": round(pared * n_proc / (len(exps) * args.n_run * t_s), 1),
-        "backend_brian2": "numpy", "brian2": brian2.__version__, "numpy": np.__version__, "pandas": pd.__version__,
+        "n_neuronas": n_neuronas, "n_proc": args.n_proc or "auto", "tiempo_pared_s": round(pared, 1),
+        "seg_pared_por_ensayo": round(pared / (len(exps) * args.n_run), 2),
+        "backend_brian2": backend, "brian2": brian2.__version__, "numpy": np.__version__, "pandas": pd.__version__,
         "python": platform.python_version(), "so": platform.platform(), "cpu": platform.processor(),
         "n_cpu_logicas": os.cpu_count(), "spikes_totales": int(len(df_spk)),
         "neuronas_activas_por_freq": {int(k): int(v) for k, v in activas.items()},
