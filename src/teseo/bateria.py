@@ -147,17 +147,91 @@ class ResultadoBateria:
         return pd.DataFrame(filas)
 
 
+_MOSCAS = {}
+
+
+def mosca_compilada(t_run_ms: float, bateria=BATERIA):
+    """Binario compilado para la batería (uno por proceso y duración de ensayo)."""
+    from brian2 import ms
+
+    from .motor import MoscaCompilada
+    from .simulacion import parametros_shiu
+
+    clave = (float(t_run_ms), tuple(candidatos(bateria)))
+    if clave not in _MOSCAS:
+        _MOSCAS[clave] = MoscaCompilada(candidatos(bateria), parametros_shiu(t_run=t_run_ms * ms))
+    return _MOSCAS[clave]
+
+
 def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: float = 1000,
-                   silenciar=(), bateria=BATERIA, n_proc: int = 0, backend: str = "auto", verbose: int = 1) -> ResultadoBateria:
-    """Corre toda la batería sobre una mosca (opcionalmente con neuronas silenciadas)."""
+                   silenciar=(), config=None, registrar: bool = False, bateria=BATERIA, n_proc: int = 0,
+                   backend: str = "auto", verbose: int = 1):
+    """Corre toda la batería sobre una mosca.
+
+    silenciar: IDs a silenciar. config: `motor.ConfigNeuronas` con reemplazos.
+    registrar: si True, devuelve además (tasas, entradas) medias por condición de
+    TODAS las neuronas, arreglos (C, N) en Hz y V, para ajustar los reemplazos.
+
+    Las semillas por ensayo son las mismas que en la Fase 1
+    (`semilla_ensayo(semilla_base, condición, ensayo)`).
+    """
+    import time
+
+    from .simulacion import GB_POR_PROCESO, TOPE_PROCESOS, n_proc_seguro, resolver_backend, semilla_ensayo
+
+    if resolver_backend(backend) != "standalone":
+        if config is not None or registrar:
+            raise RuntimeError("Los reemplazos y el registro requieren el backend compilado (WSL/Linux con g++)")
+        return _correr_bateria_runtime(etiqueta, semilla_base, n_run, t_run_ms, silenciar, bateria, n_proc, backend, verbose)
+
+    t0 = time.perf_counter()
+    mosca = mosca_compilada(t_run_ms, bateria)
+    ids = salidas().flywire_id.to_numpy()
+    idx_sal = np.array([mosca.fly2i[int(i)] for i in ids])
+    conds = condiciones(bateria)
+    trabajos = []
+    for c, (nombre, tasas_hz) in enumerate(conds):
+        args = mosca.preparar(tasas_hz, silenciar=silenciar, config=config)
+        trabajos += [(args, semilla_ensayo(semilla_base, nombre, k), f"{etiqueta}__{c}_{k}") for k in range(n_run)]
+    n_proc = n_proc or n_proc_seguro(GB_POR_PROCESO["standalone"], TOPE_PROCESOS["standalone"])
+    t1 = time.perf_counter()
+    res = mosca.correr_lote(trabajos, n_proc, registrar=registrar)
+    pared = time.perf_counter() - t1
+
+    t_s = t_run_ms / 1000
+    N = mosca.n_neuronas
+    tasas = np.zeros((len(conds), n_run, len(ids)))
+    R = np.zeros((len(conds), N), dtype=np.float32) if registrar else None
+    E = np.zeros((len(conds), N), dtype=np.float32) if registrar else None
+    for t, r in enumerate(res):
+        c, k = divmod(t, n_run)
+        trenes, ent = r if registrar else (r, None)
+        cuenta = np.zeros(N, dtype=np.float32)
+        if trenes:
+            u = np.fromiter(trenes.keys(), dtype=np.int64)
+            cuenta[u] = [len(v) for v in trenes.values()]
+        tasas[c, k] = cuenta[idx_sal] / t_s
+        if registrar:
+            R[c] += cuenta / t_s / n_run
+            E[c] += ent / n_run
+    meta = {"semilla_base": semilla_base, "n_run": n_run, "t_run_ms": t_run_ms, "silenciar": [int(x) for x in silenciar],
+            "n_reemplazadas": int(np.sum(config.modo != 0)) if config is not None else 0,
+            "backend": "standalone", "n_proc": n_proc, "pared_s": round(pared, 1), "total_s": round(time.perf_counter() - t0, 1)}
+    if verbose:
+        print(f"    [{etiqueta}] {len(trabajos)} ensayos en {pared:.0f} s", flush=True)
+    out = ResultadoBateria(tasas, [n for n, _ in conds], ids, etiqueta, meta)
+    return (out, R, E) if registrar else out
+
+
+def _correr_bateria_runtime(etiqueta, semilla_base, n_run, t_run_ms, silenciar, bateria, n_proc, backend, verbose):
+    """Ruta sin compilador (numpy/cython): la de la Fase 1, sin reemplazos."""
     import time
 
     from brian2 import Hz, ms
 
     from .simulacion import Experimento, correr_experimentos, parametros_shiu
 
-    sal = salidas()
-    ids = sal.flywire_id.to_numpy()
+    ids = salidas().flywire_id.to_numpy()
     conds = condiciones(bateria)
     # Cada condición se traduce a un Experimento: el grupo más grande va en
     # neu_exc (tasa r_poi) y, si hay otro, en neu_exc2 (tasa r_poi2).
