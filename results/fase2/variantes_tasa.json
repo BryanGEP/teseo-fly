@@ -1,0 +1,98 @@
+{
+  "limite_linea_base_completo": {
+    "distancia_ref": 0.966612930071378,
+    "distancia_z": 0.9179818258498506,
+    "distancia_max": 1.0866250582231365
+  },
+  "razon_varianza_entre_replicas": {
+    "min": 0.9424676346529923,
+    "max": 1.126914642392937
+  },
+  "variantes": {
+    "tasa": {
+      "r2_ajuste_mediana": 0.9842806633331841,
+      "r2_en_red_100pct_mediana": 0.14025963881434678,
+      "r2_en_red_100pct_frac_mayor_0.9": 0.21161048689138576,
+      "tasa_activas_100pct_relativa": 4.354519367218018,
+      "neurona_58hz_distancia_ref": 0.9189688290297338,
+      "neurona_58hz_distancia_z": 0.8819209877943478,
+      "neurona_58hz_distancia_max": 0.9775385554658182,
+      "f100_distancia_ref": 16.99458821473774,
+      "f100_distancia_z": 2.551063528512185,
+      "f100_pearson": 0.6891837194408003,
+      "f100_razon_varianza": 56.35038694551931,
+      "hubs_f002_distancia_ref": 16.374941926339957,
+      "aleat_f020_distancia_ref": 3.362938808362326,
+      "tiempo_min": 5.0,
+      "criterios": {
+        "neurona_58hz_en_linea_base": true,
+        "r2_ajuste_mediana_>=0.95": true,
+        "varianza_100pct_<=3x": false
+      }
+    },
+    "tasa_tope": {
+      "r2_ajuste_mediana": 0.9861759570146429,
+      "r2_en_red_100pct_mediana": 0.4607571680314089,
+      "r2_en_red_100pct_frac_mayor_0.9": 0.1441947565543071,
+      "tasa_activas_100pct_relativa": 0.9504030346870422,
+      "neurona_58hz_distancia_ref": 0.9384114346639436,
+      "neurona_58hz_distancia_z": 0.9044300366828832,
+      "neurona_58hz_distancia_max": 1.0014674596009727,
+      "f100_distancia_ref": 6.504885424581194,
+      "f100_distancia_z": 3.074980872902707,
+      "f100_pearson": 0.9072600718321666,
+      "f100_razon_varianza": 3.2374296740015174,
+      "hubs_f002_distancia_ref": 1.8292603173837385,
+      "aleat_f020_distancia_ref": 3.511830686081292,
+      "tiempo_min": 4.6,
+      "criterios": {
+        "neurona_58hz_en_linea_base": true,
+        "r2_ajuste_mediana_>=0.95": true,
+        "varianza_100pct_<=3x": false
+      }
+    },
+    "tasa_filtrada": {
+      "r2_ajuste_mediana": 0.9842806633331841,
+      "r2_en_red_100pct_mediana": 0.783558071351325,
+      "r2_en_red_100pct_frac_mayor_0.9": 0.352059925093633,
+      "tasa_activas_100pct_relativa": 2.2636101245880127,
+      "neurona_58hz_distancia_ref": 0.9545255216863417,
+      "neurona_58hz_distancia_z": 0.9064466399303643,
+      "neurona_58hz_distancia_max": 1.0169484688349568,
+      "f100_distancia_ref": 6.312440665475103,
+      "f100_distancia_z": 2.13695397111206,
+      "f100_pearson": 0.9371028049800529,
+      "f100_razon_varianza": 16.340774546794187,
+      "hubs_f002_distancia_ref": 8.997066903519968,
+      "aleat_f020_distancia_ref": 2.954376019244317,
+      "tiempo_min": 9.9,
+      "criterios": {
+        "neurona_58hz_en_linea_base": true,
+        "r2_ajuste_mediana_>=0.95": true,
+        "varianza_100pct_<=3x": false
+      }
+    },
+    "tasa_filtrada_tope": {
+      "r2_ajuste_mediana": 0.9861759570146429,
+      "r2_en_red_100pct_mediana": 0.7110323536562102,
+      "r2_en_red_100pct_frac_mayor_0.9": 0.25280898876404495,
+      "tasa_activas_100pct_relativa": 0.9683883190155029,
+      "neurona_58hz_distancia_ref": 0.9630083114254622,
+      "neurona_58hz_distancia_z": 0.9212018023317238,
+      "neurona_58hz_distancia_max": 1.028687381378377,
+      "f100_distancia_ref": 5.238313865059192,
+      "f100_distancia_z": 2.4827530627124386,
+      "f100_pearson": 0.9430249490841989,
+      "f100_razon_varianza": 4.007364890466549,
+      "hubs_f002_distancia_ref": 1.8833830833505192,
+      "aleat_f020_distancia_ref": 3.260364965149593,
+      "tiempo_min": 13.9,
+      "criterios": {
+        "neurona_58hz_en_linea_base": true,
+        "r2_ajuste_mediana_>=0.95": true,
+        "varianza_100pct_<=3x": false
+      }
+    }
+  },
+  "tiempo_total_min": 33.4
+}

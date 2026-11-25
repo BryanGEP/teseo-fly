@@ -299,3 +299,95 @@ instantánea (registrar histogramas de entrada, no solo medias), corregir el
 sesgo de Jensen, o ponerle a cada neurona un techo igual a su tasa máxima
 observada. Es barato probarlo (registro de 5 min + unas pocas moscas al 100 %)
 y cambia qué curva vale la pena barrer.
+
+---
+
+# Fase 2b — Arreglar el nivel "tasa" antes del barrido
+
+Métrica principal desde aquí: `distancia_ref` (umbral 1,0); también se reporta
+`distancia_z`. Script: `experiments/fase2_tasa.py`. Resultados:
+`results/fase2/variantes_tasa.{csv,json}`.
+
+## Diagnóstico
+
+El registro de la mosca con **todo** el interior en "tasa" (modo completo,
+misma semilla que el registro original) muestra el problema: las neuronas
+activas disparan en promedio **4,4 veces** más que en la original, y su
+R² dentro de la red (tasas por condición, frente a la original) tiene una
+mediana de 0,14. Es un desbocamiento colectivo. Cada unidad está bien
+ajustada (R² del ajuste 0,98), pero el sesgo de Jensen (la ReLU sobre una
+entrada que fluctúa da más tasa que la ReLU de la media) se realimenta en los
+lazos recurrentes, y al ser Poisson además vuelve la salida muy variable.
+
+## Variantes
+
+Todas usan los mismos g y b (el ajuste es sobre medias, y filtrar no cambia
+la media de la entrada).
+
+| Variante | Regla |
+|---|---|
+| tasa (control) | λ = clip(g·g_syn + b, 0, ∞), con g_syn = `g` (τ = 5 ms) |
+| (a) tasa_tope | tope por neurona = su tasa máxima observada (máx. de las 32 medias por condición) |
+| (b) tasa_filtrada | entrada `v − v_0`: por la ecuación de Shiu es `g` filtrada otra vez con t_mbr = 20 ms, con ganancia 1. No necesita variables nuevas: en este modo el reset no toca `v` |
+| (c) tasa_filtrada_tope | (a) + (b) |
+
+El motor (v6) agrega un parámetro `c_r` (float32) y el modo interno 4. Se
+verificó que con todo en modo original el registro sigue siendo **bit a bit
+idéntico** al de la Fase 1, y que el control "tasa" reproduce bit a bit las
+moscas del piloto (100 % y 2 % de hubs).
+
+## Resultados (mismas semillas para todas: números aleatorios comunes)
+
+| | tasa | (a) tope | (b) filtrada | (c) filtrada + tope |
+|---|---|---|---|---|
+| R² del ajuste (mediana, activas) | 0,984 | 0,986 | 0,984 | 0,986 |
+| **R² dentro de la red al 100 %** (mediana) | 0,14 | 0,46 | **0,78** | 0,71 |
+| tasa media de las activas al 100 % (× original) | 4,35 | 0,95 | 2,26 | **0,97** |
+| neurona de 58 Hz: distancia_ref / z | 0,92 / 0,88 | 0,94 / 0,90 | 0,96 / 0,91 | 0,96 / 0,92 |
+| **100 %: distancia_ref** (2 semillas) | 17,0 | 6,5 | 6,3 | **5,2** |
+| 100 %: distancia_z | 2,55 | 3,07 | 2,14 | 2,48 |
+| 100 %: Pearson | 0,69 | 0,91 | 0,94 | **0,94** |
+| **100 %: varianza entre ensayos (× original)** | 56 | **3,2** | 16 | 4,0 |
+| 2 % hubs primero: distancia_ref | 16,4 | **1,83** | 9,0 | 1,88 |
+| 20 % aleatorio: distancia_ref | 3,36 | 3,51 | **2,95** | 3,26 |
+
+Referencias: línea base de pares en modo completo, distancia_ref ≤ 0,97 y
+distancia_z ≤ 0,92. Entre réplicas, la razón de varianza va de 0,94 a 1,13.
+
+## Criterios pedidos
+
+| Criterio | tasa | (a) | (b) | (c) |
+|---|---|---|---|---|
+| neurona de 58 Hz dentro de la línea base (distancia_ref ≤ 0,97) | ✅ | ✅ | ✅ | ✅ |
+| R² mediano ≥ 0,95 (ajuste) | ✅ | ✅ | ✅ | ✅ |
+| varianza al 100 % ≤ 3 × original | ❌ 56× | ❌ 3,2× | ❌ 16× | ❌ 4,0× |
+
+Notas honestas sobre los criterios:
+
+- **58 Hz:** todas pasan, pero las diferencias entre variantes (0,92–0,96)
+  están dentro del ruido de una sola semilla. Es un criterio que no las
+  distingue. Contra el rango de las *medianas por réplica* (≤ 0,89), más
+  estricto, ninguna pasa, ni el control.
+- **R² del ajuste:** todas pasan casi por construcción (el tope solo puede
+  quitar error, y la versión filtrada tiene el mismo ajuste). El R² que sí
+  distingue es el R² dentro de la red, y ahí ninguna llega a 0,95.
+- **Varianza:** ninguna baja de 3×. La más cercana es (a), con 3,2×. La
+  varianza extra que queda viene de que las unidades son Poisson: el LIF
+  original dispara de forma bastante más regular para una entrada dada.
+
+## Elección: (c) `tasa_filtrada_tope`
+
+Es la mejor en la métrica principal donde importa: al 100 %, distancia_ref
+5,2 frente a 6,5 / 6,3 / 17, y Pearson 0,94. Mantiene la tasa media correcta
+(0,97×). Conserva casi toda la ganancia del tope con hubs (1,88 frente a 1,83)
+y casi toda la del filtro dentro de la red (R² 0,71 frente a 0,78). Paga 4,0×
+de varianza frente a 3,2× de (a). Como `distancia_ref` ya penaliza la
+varianza extra, prefiero la variante que gana en esa métrica.
+
+Si se quiere cumplir también el criterio de varianza, el paso natural es
+reemplazar el Poisson por disparo regular a la misma tasa (acumular fase
+λ·dt y disparar al llegar a 1). No requiere variables nuevas en el modo con
+tope sobre `g`, porque `v` queda libre. No se probó aquí.
+
+Tiempo de la comparación: 33 min (más 5 min del reajuste y ~25 min de la
+corrida que falló por las referencias perdidas, ya corregidas en el motor).

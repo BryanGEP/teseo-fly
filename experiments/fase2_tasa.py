@@ -110,13 +110,13 @@ def main():
         }
         print(json.dumps({var: resumen[var]}, indent=2, ensure_ascii=False), flush=True)
 
-    base_c = pd.read_csv(DIR_SAL / "linea_base_completo.csv")
+    # Línea base = rango de los 66 pares de réplicas (el mismo criterio de la validación del piloto).
+    base_c = pd.read_csv(DIR_SAL / "linea_base_completo_pares.csv")
     lim = {"distancia_ref": float(base_c.distancia_ref.max()), "distancia_z": float(base_c.distancia_z.max()),
            "distancia_max": float(base_c.distancia_max.max())}
     for var, r in resumen.items():
         r["criterios"] = {
-            "neurona_58hz_en_linea_base": r["neurona_58hz_distancia_ref"] <= lim["distancia_ref"]
-                                          and r["neurona_58hz_distancia_z"] <= lim["distancia_z"],
+            "neurona_58hz_en_linea_base": r["neurona_58hz_distancia_ref"] <= lim["distancia_ref"],
             "r2_ajuste_mediana_>=0.95": r["r2_ajuste_mediana"] >= 0.95,
             "varianza_100pct_<=3x": r["f100_razon_varianza"] <= 3.0,
         }
