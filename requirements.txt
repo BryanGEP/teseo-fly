@@ -1,0 +1,11 @@
+# Entorno probado con Python 3.11.18 en Windows 11 (noviembre 2026).
+# Instalación:  python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
+#
+# Nota: brian2 2.9.0 NO funciona con numpy >= 2.4 (se eliminó ndarray.ptp),
+# por eso numpy está fijado a 2.2.x.
+brian2==2.9.0
+numpy==2.2.6
+pandas==2.3.3
+matplotlib==3.11.2
+pyarrow==26.0.1
+joblib==1.6.0

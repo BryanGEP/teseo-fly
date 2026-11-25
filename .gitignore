@@ -1,0 +1,41 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Entornos ---
+.venv/
+venv/
+env/
+.env
+
+# --- Datos pesados (se descargan con data/descargar_datos.py) ---
+data/**/*.parquet
+data/**/*.csv
+data/**/*.pickle
+data/**/*.zip
+data/**/*.h5
+
+# --- Resultados crudos de simulación ---
+# Se versionan solo figuras y resúmenes pequeños.
+results/**/*.parquet
+results/**/*.npz
+results/**/*.pickle
+results/**/raw/
+
+# --- Brian2 / caché de compilación ---
+output/
+*.brian2_cache/
+
+# --- Sistema / editores ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
