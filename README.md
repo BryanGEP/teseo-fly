@@ -33,15 +33,22 @@ activación y silenciamiento del paper.
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Base del repo y reproducción de un resultado del paper (azúcar → MN9) | ✅ hecho |
-| 1 | Definir la métrica de "misma mosca" y la batería de pruebas | pendiente |
+| 1A | Acelerar la simulación (C++ compilado en WSL, ~17× más rápido) | ✅ hecho |
+| 1B | Batería de comportamientos, "huella" de la mosca y métricas de identidad | ✅ hecho |
 | 2 | Reemplazos graduales | pendiente |
 
-Ver [`notes/fase0.md`](notes/fase0.md) para los detalles y tiempos de la Fase 0.
+Bitácoras: [`notes/fase0.md`](notes/fase0.md), [`notes/fase1_velocidad.md`](notes/fase1_velocidad.md),
+[`notes/fase1.md`](notes/fase1.md).
 
 ## Estructura
 
 ```
-src/teseo/        código propio (envoltorio reproducible del modelo de Shiu)
+src/teseo/        código propio
+  simulacion.py     correr experimentos (backend numpy o compilado), semillas
+  motor.py          motor C++ compilado (Brian2 cpp_standalone)
+  bateria.py        batería de comportamientos de referencia y neuronas de salida
+  identidad.py      métricas de "¿es la misma mosca?"
+tests/            pruebas (python tests/test_identidad.py)
 experiments/      scripts de cada experimento (uno por archivo)
 data/             script de descarga; los datos no se versionan
 results/          salidas; solo se versionan figuras y resúmenes pequeños
@@ -51,7 +58,7 @@ external/         modelo original de Shiu et al. (submódulo git, sin modificar)
 
 ## Instalación
 
-Probado en Windows 11 con Python 3.11.
+Probado en Windows 11 con Python 3.11 (numpy) y en WSL Ubuntu 24.04 (C++ compilado).
 
 ```bash
 git clone --recurse-submodules <url-de-este-repo>
@@ -63,16 +70,49 @@ python data/descargar_datos.py                    # ~90 MB, verifica SHA-256
 
 Con conda: `conda env create -f environment.yml`.
 
-**Nota sobre rendimiento:** sin compilador de C++ (MSVC en Windows, gcc/clang
-en Linux/macOS), Brian2 usa el backend `numpy`. Es el que usamos aquí y alcanza:
-~13 s de CPU por cada segundo simulado del cerebro completo y ~2,6 GB de RAM por
-proceso. Con 32 GB de RAM caben unos 5–7 ensayos en paralelo.
+### Correr en WSL (modo rápido, recomendado)
+
+Sin compilador de C++, Brian2 usa numpy: ~13,7 s por ensayo de 1 s. En WSL
+(Ubuntu) con `g++`, el proyecto compila el modelo a C++ una sola vez y cada
+ensayo tarda ~1,9 s. Con 12 procesos en paralelo, el barrido de la Fase 0 baja
+de 48 a 2,8 min. Los resultados son estadísticamente equivalentes (ver
+[`notes/fase1_velocidad.md`](notes/fase1_velocidad.md)).
+
+Instalación (una sola vez):
+
+```powershell
+wsl --install -d Ubuntu-24.04 --no-launch
+wsl -d Ubuntu-24.04 -u root -- bash -lc "apt-get update && apt-get install -y build-essential curl git"
+wsl -d Ubuntu-24.04 -u root -- bash -lc "curl -LsSf https://astral.sh/uv/install.sh | sh"
+# clon en el disco Linux, solo para el entorno y los datos (leer desde /mnt/c es lento)
+wsl -d Ubuntu-24.04 -u root -- bash -lc "source ~/.local/bin/env && git clone --recurse-submodules /mnt/c/Users/<tu-usuario>/Downloads/teseo-fly ~/teseo-fly && cd ~/teseo-fly && uv venv --python 3.11 .venv && uv pip install --python .venv -r requirements.txt && .venv/bin/python data/descargar_datos.py"
+```
+
+Uso: el código se ejecuta desde el repo de Windows y los datos se leen del disco Linux:
+
+```powershell
+wsl -d Ubuntu-24.04 -u root -- bash -lc "export TESEO_DATOS=/root/teseo-fly/data; cd /mnt/c/Users/<tu-usuario>/Downloads/teseo-fly && /root/teseo-fly/.venv/bin/python experiments/fase1_identidad.py"
+```
+
+`backend="auto"` (el predeterminado) elige el modo compilado si encuentra `g++`
+y numpy si no, así que los mismos scripts funcionan en Windows (lento) y en WSL (rápido).
+Los binarios compilados se guardan en `~/.cache/teseo/build` (o en `TESEO_BUILD`).
+
+| | numpy · Windows | C++ · WSL |
+|---|---|---|
+| Ensayo de 1 s | 13,7 s | 1,9 s |
+| RAM por proceso | 2,6 GB | 0,66 GB |
+| Procesos en paralelo (32 GB) | 5 | 12 (óptimo) |
 
 ## Uso
 
 ```bash
 # Fase 0: protocolo del paper (20 frecuencias × 30 ensayos × 1 s), semilla fija
 python experiments/fase0_azucar_mn9.py
+
+# Fase 1: velocidad y calibración de "la misma mosca"
+python experiments/fase1_velocidad.py --help
+python experiments/fase1_identidad.py
 
 # versión rápida para probar (pocos minutos)
 python experiments/fase0_azucar_mn9.py --t-run 250 --n-run 10 --freqs 50 100 150 200
@@ -98,6 +138,9 @@ semilla produce trenes de spikes idénticos.
   — Código: [philshiu/Drosophila_brain_model](https://github.com/philshiu/Drosophila_brain_model)
   (licencia MIT, © 2023 Philip Shiu y Nico Spiller), incluido sin modificar
   como submódulo en `external/`.
+- **Anotaciones de neuronas** (clases motora/descendente): Schlegel et al. (2024),
+  [flyconnectome/flywire_annotations](https://github.com/flyconnectome/flywire_annotations),
+  commit `a83b277`; se descargan, no se redistribuyen.
 - **Conectoma:** FlyWire Consortium. Dorkenwald, S. et al. (2024). *Neuronal
   wiring diagram of an adult brain.* **Nature**, 634, 124–138; Schlegel, P. et al.
   (2024). *Whole-brain annotation and multi-connectome cell typing of
