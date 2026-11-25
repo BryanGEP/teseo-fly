@@ -126,9 +126,9 @@ def correr_experimentos(
                 s = semilla_ensayo(semilla_base, e.nombre, k)
                 tareas.append(delayed(_correr_ensayo)(exc, exc2, slnc, str(ruta_comp), str(ruta_con), e.params, s, backend))
                 claves.append(e.nombre)
-        t0 = time.time()
+        t0 = time.perf_counter()
         res = Parallel(n_jobs=n_proc, backend="loky", verbose=verbose)(tareas)
-        pared = time.time() - t0
+        pared = time.perf_counter() - t0
 
     dfs = []
     for e in experimentos:
@@ -160,9 +160,9 @@ def _correr_standalone(experimentos, semilla_base, n_proc, ruta_comp, ruta_con, 
             claves.append(e.nombre)
 
     n_proc = n_proc or n_proc_seguro(GB_POR_PROCESO["standalone"], TOPE_PROCESOS["standalone"])
-    t0 = time.time()
+    t0 = time.perf_counter()
     res = mosca.correr_lote(trabajos, n_proc)
-    pared = time.time() - t0
+    pared = time.perf_counter() - t0
     if verbose:
         print(f"[standalone] {len(trabajos)} ensayos en {pared:.1f} s con {n_proc} procesos", flush=True)
     return res, claves, pared

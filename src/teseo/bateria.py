@@ -173,7 +173,7 @@ def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: 
         p = parametros_shiu(t_run=t_run_ms * ms, n_run=n_run, r_poi=r1 * Hz, r_poi2=r2 * Hz)
         exps.append(Experimento(nombre, g1, p, neu_exc2=g2, neu_slnc=list(silenciar)))
 
-    t0 = time.time()
+    t0 = time.perf_counter()
     df, pared, backend_usado = correr_experimentos(exps, semilla_base=semilla_base, n_proc=n_proc, backend=backend, verbose=verbose)
     t_s = t_run_ms / 1000
     pos = {int(i): j for j, i in enumerate(ids)}
@@ -184,5 +184,5 @@ def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: 
     for (e, k, f), v in cuenta.items():
         tasas[ci[e], int(k), pos[int(f)]] = v / t_s
     meta = {"semilla_base": semilla_base, "n_run": n_run, "t_run_ms": t_run_ms, "silenciar": [int(x) for x in silenciar],
-            "backend": backend_usado, "pared_s": round(pared, 1), "total_s": round(time.time() - t0, 1)}
+            "backend": backend_usado, "pared_s": round(pared, 1), "total_s": round(time.perf_counter() - t0, 1)}
     return ResultadoBateria(tasas, [n for n, _ in conds], ids, etiqueta, meta)

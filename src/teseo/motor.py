@@ -93,9 +93,9 @@ class MoscaCompilada:
 
         huella = _huella_build(self.candidatos, params, self.ruta_comp, self.ruta_con)
         self.dir = Path(dir_build or DIR_BUILD) / huella
-        t0 = time.time()
+        t0 = time.perf_counter()
         self._construir()
-        self.t_compilacion = time.time() - t0
+        self.t_compilacion = time.perf_counter() - t0
 
     # ------------------------------------------------------------------ build
     def _construir(self):
