@@ -16,6 +16,9 @@ inflarían el acuerdo de forma artificial.
    cada mosca, así que no hacen falta réplicas extra para calcularla.
    El `piso` (1 Hz² / n, la resolución de una tasa medida en 1 s) evita
    dividir por 0 en características deterministas.
+   `distancia_por_prueba` calcula lo mismo dentro de cada prueba de la batería,
+   y `distancia_max` toma el máximo. Así un daño concentrado en un solo
+   circuito no se diluye entre las ~2 200 características de toda la batería.
 3. `clasificador`: regresión logística (L2, sobre componentes principales)
    que intenta adivinar, ensayo por ensayo, si viene de A o de B. Validación
    cruzada estratificada repetida. Precisión ~0,5 = indistinguibles.
@@ -55,6 +58,22 @@ def distancia_z(a: ResultadoBateria, b: ResultadoBateria, piso_hz: float | None 
     if detalle:
         return valor, z, act
     return valor
+
+
+def distancia_por_prueba(a: ResultadoBateria, b: ResultadoBateria, piso_hz: float | None = None) -> dict:
+    """rms z dentro de cada prueba (prefijo del nombre de condición, antes de '@')."""
+    _, z, act = distancia_z(a, b, piso_hz=piso_hz, detalle=True)
+    pruebas = np.array([c.split("@")[0] for c in a.condiciones])
+    out = {}
+    for p in dict.fromkeys(pruebas):
+        m = act[pruebas == p]
+        zz = z[pruebas == p][m]
+        out[p] = float(np.sqrt(np.mean(zz**2))) if zz.size else 0.0
+    return out
+
+
+def distancia_max(a: ResultadoBateria, b: ResultadoBateria, piso_hz: float | None = None) -> float:
+    return max(distancia_por_prueba(a, b, piso_hz).values())
 
 
 def _logistica_ridge(X, y, lam=1.0, iters=50):
@@ -118,10 +137,15 @@ def clasificador(a: ResultadoBateria, b: ResultadoBateria, n_pliegues: int = 5, 
             "n_muestras": int(len(y)), "n_caracteristicas": int(act.sum())}
 
 
-def comparar(a: ResultadoBateria, b: ResultadoBateria, **kw_clf) -> dict:
-    return {
+def comparar(a: ResultadoBateria, b: ResultadoBateria, clasificar: bool = True, **kw_clf) -> dict:
+    por_prueba = distancia_por_prueba(a, b)
+    out = {
         "pearson": pearson(a, b),
         "distancia_z": distancia_z(a, b),
-        "clasificador": clasificador(a, b, **kw_clf)["precision"],
+        "distancia_max": max(por_prueba.values()),
+        **{f"z_{p}": v for p, v in por_prueba.items()},
         "n_caracteristicas": int(_alinear(a, b).sum()),
     }
+    if clasificar:
+        out["clasificador"] = clasificador(a, b, **kw_clf)["precision"]
+    return out

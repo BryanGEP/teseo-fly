@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np
 
 from teseo.bateria import ResultadoBateria
-from teseo.identidad import clasificador, distancia_z, pearson
+from teseo.identidad import clasificador, distancia_max, distancia_por_prueba, distancia_z, pearson
 
 C, J, K = 6, 200, 20  # condiciones, salidas, ensayos
 
@@ -18,7 +18,8 @@ C, J, K = 6, 200, 20  # condiciones, salidas, ensayos
 def mosca(rng, medias, escala=1.0):
     # Tasas tipo Poisson (conteos en 1 s), con muchas salidas siempre en 0.
     t = rng.poisson(np.broadcast_to(medias * escala, (K, C, J)).transpose(1, 0, 2)).astype(float)
-    return ResultadoBateria(t, [f"c{i}" for i in range(C)], np.arange(J), meta={"t_run_ms": 1000})
+    nombres = [f"p{i // 2}@{i}Hz" for i in range(C)]  # 3 pruebas de 2 condiciones
+    return ResultadoBateria(t, nombres, np.arange(J), meta={"t_run_ms": 1000})
 
 
 def medias_base(rng):
@@ -53,6 +54,17 @@ def test_cambio_sutil_es_gradual():
     a = mosca(rng, m)
     d = [distancia_z(a, mosca(rng, m, escala=e)) for e in (1.0, 1.05, 1.2)]
     assert d[0] < d[1] < d[2]
+
+
+def test_dano_concentrado_no_se_diluye():
+    rng = np.random.default_rng(4)
+    m = medias_base(rng)
+    m2 = m.copy()
+    m2[0, :20] *= 0.5  # cambio en una sola condición de la prueba p0
+    a, b = mosca(rng, m), mosca(rng, m2)
+    pp = distancia_por_prueba(a, b)
+    assert max(pp, key=pp.get) == "p0"
+    assert distancia_max(a, b) > distancia_z(a, b)
 
 
 if __name__ == "__main__":
