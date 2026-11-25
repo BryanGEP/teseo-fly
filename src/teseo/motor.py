@@ -12,28 +12,37 @@ mediante código inyectado en el `main.cpp` generado.
 
 Modelo de neurona
 -----------------
-Es el LIF de Shiu et al. (`model.create_model`, mismas ecuaciones, constantes,
-reset y sinapsis) con tres agregados que no alteran la dinámica original:
+Es el LIF de Shiu et al. (`model.create_model`: mismas ecuaciones, constantes,
+sinapsis y reset) con dos agregados que no alteran la dinámica original:
 
-  * `ent`: la entrada sináptica filtrada (tau_ent = t_mbr). Recibe exactamente
-    los mismos pesos que `g` (on_pre: g += w; ent += w), pero NO se reinicia
-    con los spikes ni se congela en el periodo refractario. Es la "entrada" que
-    ven las neuronas de reemplazo.
-  * `ent_sum`: suma de todos los pesos sinápticos recibidos en el ensayo. La
-    entrada media es tau_ent·ent_sum/T, salvo el último ~tau_ent del ensayo, que
-    queda sin integrar (~2 % con T = 1 s). Se acumula en la sinapsis porque el
-    integrador 'linear' no admite una ecuación dx/dt = ent.
-  * `modo` y parámetros por neurona, que eligen la regla de disparo:
+  * `modo_i` y dos parámetros por neurona (`a_r`, `b_r`), que eligen la regla
+    de disparo. Los códigos externos (`MODOS`, `ConfigNeuronas`) se traducen así:
 
-        modo 0  LIF original:  v > v_th
-        modo 1  "tasa":        Poisson con tasa max(0, g_r·ent + b_r)
-        modo 2  "binaria":     Poisson a r_fija si ent > theta, si no 0
-        modo 3  "congelada":   Poisson a r_fija, sin importar la entrada
-        modo 4  "silenciada":  nunca dispara
+        original    v > v_th                                  (LIF de Shiu)
+        tasa        Poisson a max(0, a·g/mV + b) Hz
+        congelada   Poisson a b Hz             (= tasa con a = 0)
+        binaria     Poisson a b Hz si g > a mV, si no 0
+        silenciada  nunca dispara
 
-Con todas las neuronas en modo 0 el modelo es el original: el `rand()` del
-umbral solo se evalúa en neuronas con modo ≠ 0, porque C++ corta en
-cortocircuito el `and`. Verificado en notes/fase2.md.
+    La "entrada sináptica" de una neurona de reemplazo es su propia `g`, la
+    corriente sináptica del LIF (filtrada con tau = 5 ms). En el original `g`
+    vuelve a 0 con cada spike. El reset es ahora `g = g·[modo ≠ original]`:
+    idéntico para las neuronas originales, y en las de reemplazo `g` sigue
+    integrando su entrada sin reiniciarse.
+  * Solo en el binario de *registro*: `ent_sum`, la suma de los pesos recibidos
+    en el ensayo. La entrada media es tau·ent_sum/T (salvo el último ~tau del
+    ensayo, que queda sin integrar).
+
+Rendimiento: el umbral y el reset se evalúan en las 127 400 neuronas en cada
+paso, y Brian carga todas las variables que mencionan aunque el `and` las
+descarte. Con una variable de entrada aparte (`ent`, `ent += w` en cada
+sinapsis) y 6 parámetros float64, un ensayo de 1 s con 12 procesos pasaba de
+~3,6 s a ~17,7 s por saturación de memoria. Por eso: dos parámetros float32,
+`modo_i` en int8, la entrada es `g` y `ent_sum` vive solo en el binario de registro.
+
+Con todas las neuronas en modo original los spikes son idénticos bit a bit a los
+del modelo sin reemplazos: el `rand()` solo se evalúa si modo ≠ original, por el
+cortocircuito de C++.
 
 Diferencia con el original en el estímulo: Shiu usa un `PoissonInput` por
 neurona estimulada, con la tasa fija al compilar. Aquí se usa un `PoissonGroup`
@@ -57,7 +66,7 @@ import numpy as np
 import pandas as pd
 
 DIR_BUILD = Path(os.environ.get("TESEO_BUILD", Path.home() / ".cache" / "teseo" / "build"))
-VERSION_MODELO = "reemplazable-v2"  # cambia el hash del build si cambia el modelo
+VERSION_MODELO = "reemplazable-v5"  # cambia el hash del build si cambia el modelo
 
 _CODIGO_SEMILLA = """
 {
@@ -70,23 +79,28 @@ _CODIGO_SEMILLA = """
 }
 """
 
+# Representación interna (ver docstring del módulo).
+#   modo_i 0 original · 1 tasa/congelada · 2 binaria · 3 silenciada
 _EQS_EXTRA = """
-dent/dt = -ent / tau_ent       : volt
-ent_sum                        : volt
-modo                           : integer (constant)
-g_r                            : hertz / volt (constant)
-b_r                            : hertz (constant)
-r_fija                         : hertz (constant)
-theta                          : volt (constant)
+modo_i                         : integer (constant)
+a_r                            : 1 (constant)
+b_r                            : 1 (constant)
 """
+_EQS_REGISTRO = """
+ent_sum                        : volt
+"""
+_DTYPES = {"a_r": np.float32, "b_r": np.float32, "modo_i": np.int8}
 
 _UMBRAL = (
-    "(modo == 0 and v > v_th)"
-    " or (modo == 1 and rand() < clip(g_r * ent + b_r, 0*Hz, 1e5*Hz) * dt)"
-    " or (modo == 2 and ent > theta and rand() < r_fija * dt)"
-    " or (modo == 3 and rand() < r_fija * dt)"
+    "(modo_i == 0 and v > v_th)"
+    " or (modo_i == 1 and rand() < clip(a_r * g / mV + b_r, 0, 1e5) * Hz * dt)"
+    " or (modo_i == 2 and g > a_r * mV and rand() < b_r * Hz * dt)"
 )
+# Reset de Shiu ('v = v_rst; w = 0; g = 0 * mV'; `w` es una variable temporal sin
+# efecto), salvo que las neuronas de reemplazo no reinician `g`.
+_RESET = "v = v_rst; g = g * int(modo_i != 0)"
 
+# Códigos externos (los que usa ConfigNeuronas / reemplazo.py).
 MODOS = {"original": 0, "tasa": 1, "binaria": 2, "congelada": 3, "silenciada": 4}
 
 # Parámetros que quedan "horneados" en el binario.
@@ -97,9 +111,9 @@ def hay_compilador() -> bool:
     return os.name != "nt" and shutil.which("g++") is not None
 
 
-def _huella_build(candidatos, params, ruta_comp, ruta_con) -> str:
+def _huella_build(candidatos, params, ruta_comp, ruta_con, registro=False) -> str:
     h = hashlib.sha256()
-    h.update(VERSION_MODELO.encode())
+    h.update(f"{VERSION_MODELO}|registro={registro}".encode())
     h.update(json.dumps([int(c) for c in candidatos]).encode())
     for k in _PARAMS_COMPILADOS:
         h.update(f"{k}={params[k]!r}".encode())
@@ -128,6 +142,27 @@ class ConfigNeuronas:
         return ConfigNeuronas(*(x.copy() for x in (self.modo, self.g_r, self.b_r, self.r_fija, self.theta)))
 
 
+def _compactar(c: ConfigNeuronas):
+    """Traduce ConfigNeuronas (códigos externos, SI) a (modo_i, a, b) internos."""
+    m = c.modo
+    modo_i = np.zeros(len(m), dtype=np.int8)
+    a = np.zeros(len(m), dtype=np.float32)
+    b = np.zeros(len(m), dtype=np.float32)
+    t = m == MODOS["tasa"]
+    modo_i[t], a[t], b[t] = 1, c.g_r[t] * 1e-3, c.b_r[t]          # Hz/V -> Hz/mV
+    k = m == MODOS["congelada"]
+    modo_i[k], a[k], b[k] = 1, 0.0, c.r_fija[k]
+    bi = m == MODOS["binaria"]
+    modo_i[bi], a[bi], b[bi] = 2, c.theta[bi] * 1e3, c.r_fija[bi]  # V -> mV
+    modo_i[m == MODOS["silenciada"]] = 3
+    # Unidades cuya tasa es 0 para cualquier entrada (las que nunca dispararon en la
+    # batería) son exactamente equivalentes a silenciadas, pero sin gastar un
+    # número aleatorio por paso: se pasan a modo 3.
+    nula = ((modo_i == 1) & (a == 0) & (b <= 0)) | ((modo_i == 2) & (b <= 0))
+    modo_i[nula] = 3
+    return modo_i, a, b
+
+
 class MoscaCompilada:
     """Modelo de Shiu (reemplazable) compilado, listo para ejecutar ensayos en paralelo.
 
@@ -140,7 +175,8 @@ class MoscaCompilada:
         constantes del modelo quedan fijas; `r_poi`/`r_poi2` se ignoran aquí.
     """
 
-    def __init__(self, candidatos, params, ruta_comp=None, ruta_con=None, dir_build: Path | None = None):
+    def __init__(self, candidatos, params, ruta_comp=None, ruta_con=None, dir_build: Path | None = None,
+                 registro: bool = False):
         from .simulacion import RUTA_COMP_630, RUTA_CON_630
 
         self.ruta_comp = Path(ruta_comp or RUTA_COMP_630)
@@ -148,13 +184,14 @@ class MoscaCompilada:
         self.candidatos = [int(c) for c in dict.fromkeys(candidatos)]
         self.params = params
         self.t_run_s = float(params["t_run"])
+        self.registro = registro
 
         df_comp = pd.read_csv(self.ruta_comp, index_col=0)
         self.fly2i = {int(f): i for i, f in enumerate(df_comp.index)}
         self.i2fly = np.array(df_comp.index, dtype=np.int64)
         self.n_neuronas = len(df_comp)
 
-        huella = _huella_build(self.candidatos, params, self.ruta_comp, self.ruta_con)
+        huella = _huella_build(self.candidatos, params, self.ruta_comp, self.ruta_con, registro)
         self.dir = Path(dir_build or DIR_BUILD) / huella
         t0 = time.perf_counter()
         self._construir()
@@ -168,18 +205,19 @@ class MoscaCompilada:
         df_con = pd.read_parquet(self.ruta_con, columns=["Presynaptic_Index", "Postsynaptic_Index", "Excitatory x Connectivity"])
         neu = NeuronGroup(
             N=self.n_neuronas,
-            model=p["eqs"] + _EQS_EXTRA,
+            model=p["eqs"] + _EQS_EXTRA + (_EQS_REGISTRO if self.registro else ""),
             method="linear",
             threshold=_UMBRAL,
-            reset=p["eq_rst"],
+            reset=_RESET,
             refractory="rfc",
             name="default_neurons",
-            namespace={**p, "tau_ent": p["t_mbr"]},
+            namespace=p,
+            dtype=_DTYPES,
         )
         neu.v = p["v_0"]
         neu.g = 0
         neu.rfc = p["t_rfc"]
-        syn = Synapses(neu, neu, "w : volt", on_pre="g += w; ent += w; ent_sum += w", delay=p["t_dly"], name="default_synapses")
+        syn = Synapses(neu, neu, "w : volt", on_pre="g += w" + ("; ent_sum += w" if self.registro else ""), delay=p["t_dly"], name="default_synapses")
         syn.connect(i=df_con["Presynaptic_Index"].values, j=df_con["Postsynaptic_Index"].values)
         syn.w = df_con["Excitatory x Connectivity"].values * p["w_syn"]
         return neu, syn, SpikeMonitor(neu)
@@ -209,18 +247,17 @@ class MoscaCompilada:
         device.build(directory=str(self.dir), compile=True, run=False, with_output=False)
 
         self._dev = device
-        self._vistas = {"rates": est.rates, "rfc": neu.rfc, "modo": neu.modo, "g_r": neu.g_r, "b_r": neu.b_r,
-                        "r_fija": neu.r_fija, "theta": neu.theta}
+        self._vistas = {"rates": est.rates, "rfc": neu.rfc, "modo_i": neu.modo_i, "a_r": neu.a_r, "b_r": neu.b_r}
         self._arch_i = device.get_array_filename(mon.variables["i"])
         self._arch_t = device.get_array_filename(mon.variables["t"])
-        self._arch_ent = device.get_array_filename(neu.variables["ent_sum"])
-        self._tau_ent = float(p["t_mbr"])
+        self._arch_ent = device.get_array_filename(neu.variables["ent_sum"]) if self.registro else None
+        self._tau_ent = float(p["tau"])
 
     # ------------------------------------------------------------------ args
     def _arg(self, nombre, valor) -> str:
         from brian2 import Hz, second, volt
 
-        unidad = {"rates": Hz, "rfc": second, "modo": 1, "g_r": Hz / volt, "b_r": Hz, "r_fija": Hz, "theta": volt}[nombre]
+        unidad = {"rates": Hz, "rfc": second, "modo_i": 1, "a_r": 1, "b_r": 1}[nombre]
         nombre_var, cadena, archivo, arr = self._dev._prepare_variableview_run_arg(self._vistas[nombre], valor * unidad)
         if archivo:
             ruta = self.dir / "static_arrays" / archivo
@@ -254,8 +291,8 @@ class MoscaCompilada:
         if config is not None and np.any(config.modo != 0):
             # Las unidades Poisson no tienen refractario (su tasa ya es la objetivo).
             rfc[(config.modo >= 1) & (config.modo <= 3)] = 0.0
-            args += [self._arg("modo", config.modo.astype(np.int32)), self._arg("g_r", config.g_r),
-                     self._arg("b_r", config.b_r), self._arg("r_fija", config.r_fija), self._arg("theta", config.theta)]
+            modo_i, a, b = _compactar(config)
+            args += [self._arg("modo_i", modo_i), self._arg("a_r", a), self._arg("b_r", b)]
         args.append(self._arg("rfc", rfc))
         return args
 
@@ -277,6 +314,8 @@ class MoscaCompilada:
         t = np.fromfile(dir_res / self._arch_t, dtype=np.float64)
         ent = None
         if registrar:
+            if not self.registro:
+                raise RuntimeError("Este binario no registra la entrada; crea MoscaCompilada(..., registro=True)")
             ent = (np.fromfile(dir_res / self._arch_ent, dtype=np.float64) * self._tau_ent / self.t_run_s).astype(np.float32)
         shutil.rmtree(dir_res, ignore_errors=True)
         orden = np.argsort(i, kind="stable")
