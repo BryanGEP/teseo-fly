@@ -1,0 +1,81 @@
+{
+  "tiempos": {
+    "numpy_windows": {
+      "etiqueta": "numpy_windows",
+      "plataforma": "Windows-10-10.0.26300-SP0",
+      "python": "3.11.18",
+      "backend": "numpy",
+      "ensayo_1s": [
+        {
+          "pared_total_s": 13.825237512588501,
+          "pared_ensayo_s": 13.785145998001099
+        },
+        {
+          "pared_total_s": 13.565741539001465,
+          "pared_ensayo_s": 13.530332803726196
+        },
+        {
+          "pared_total_s": 13.736804962158203,
+          "pared_ensayo_s": 13.703131437301636
+        }
+      ],
+      "barrido_rapido": {
+        "pared_total_s": 289.13225054740906,
+        "pared_sim_s": 288.98304438591003,
+        "n_ensayos": 200,
+        "n_proc": 5
+      },
+      "barrido_completo": {
+        "pared_sim_s": 2867.2,
+        "n_ensayos": 600,
+        "n_proc": 5,
+        "fuente": "results/fase0 (reutilizado)"
+      }
+    },
+    "standalone_wsl": {
+      "etiqueta": "standalone_wsl",
+      "plataforma": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "python": "3.11.18",
+      "backend": "standalone",
+      "ensayo_1s": [
+        {
+          "pared_total_s": 4.5970668209999985,
+          "pared_ensayo_s": 1.8786731360000033
+        },
+        {
+          "pared_total_s": 4.248814831000004,
+          "pared_ensayo_s": 1.8902663890000042
+        },
+        {
+          "pared_total_s": 11.743939987000005,
+          "pared_ensayo_s": 1.9118236749999937
+        }
+      ],
+      "barrido_rapido": {
+        "pared_total_s": 27.123795618999992,
+        "pared_sim_s": 26.149416204999966,
+        "n_ensayos": 200,
+        "n_proc": "auto"
+      },
+      "barrido_completo": {
+        "pared_total_s": 168.94547239800005,
+        "pared_sim_s": 165.96567455999997,
+        "n_ensayos": 600
+      }
+    }
+  },
+  "equivalencia_rapido": {
+    "min_p_holm": 1.0,
+    "max_abs_d_cohen": 0.9678709591409312,
+    "max_abs_dif_hz": 8.799999999999997,
+    "n_frecuencias": 20,
+    "corr_medias": 0.9923950373178059
+  },
+  "equivalencia_completo": {
+    "min_p_holm": 0.2519874006299685,
+    "max_abs_d_cohen": 0.6663760511472453,
+    "max_abs_dif_hz": 3.166666666666657,
+    "n_frecuencias": 20,
+    "corr_medias": 0.9994110576733617
+  }
+}

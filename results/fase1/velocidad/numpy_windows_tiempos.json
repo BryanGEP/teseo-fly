@@ -1,0 +1,32 @@
+{
+  "etiqueta": "numpy_windows",
+  "plataforma": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.18",
+  "backend": "numpy",
+  "ensayo_1s": [
+    {
+      "pared_total_s": 13.825237512588501,
+      "pared_ensayo_s": 13.785145998001099
+    },
+    {
+      "pared_total_s": 13.565741539001465,
+      "pared_ensayo_s": 13.530332803726196
+    },
+    {
+      "pared_total_s": 13.736804962158203,
+      "pared_ensayo_s": 13.703131437301636
+    }
+  ],
+  "barrido_rapido": {
+    "pared_total_s": 289.13225054740906,
+    "pared_sim_s": 288.98304438591003,
+    "n_ensayos": 200,
+    "n_proc": 5
+  },
+  "barrido_completo": {
+    "pared_sim_s": 2867.2,
+    "n_ensayos": 600,
+    "n_proc": 5,
+    "fuente": "results/fase0 (reutilizado)"
+  }
+}
