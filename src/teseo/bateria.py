@@ -168,12 +168,16 @@ def mosca_compilada(t_run_ms: float, bateria=BATERIA, registro: bool = False):
 
 def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: float = 1000,
                    silenciar=(), config=None, registrar: bool = False, bateria=BATERIA, n_proc: int = 0,
-                   backend: str = "auto", verbose: int = 1):
+                   backend: str = "auto", verbose: int = 1, isi: bool = False):
     """Corre toda la batería sobre una mosca.
 
     silenciar: IDs a silenciar. config: `motor.ConfigNeuronas` con reemplazos.
     registrar: si True, devuelve además (tasas, entradas) medias por condición de
     TODAS las neuronas, arreglos (C, N) en Hz y V, para ajustar los reemplazos.
+    isi: con registrar, devuelve también el CV de los intervalos entre spikes de
+    cada neurona (N,): promedio, sobre los ensayos con ≥ 5 spikes, del CV de los
+    ISI dentro del ensayo (nan si ningún ensayo llega a 5 spikes). Devuelve
+    (res, R, E, CV).
 
     Las semillas por ensayo son las mismas que en la Fase 1
     (`semilla_ensayo(semilla_base, condición, ensayo)`).
@@ -206,6 +210,7 @@ def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: 
     tasas = np.zeros((len(conds), n_run, len(ids)))
     R = np.zeros((len(conds), N), dtype=np.float32) if registrar else None
     E = np.zeros((len(conds), N), dtype=np.float32) if registrar else None
+    cv_suma, cv_n = (np.zeros(N), np.zeros(N)) if isi else (None, None)
     for t, r in enumerate(res):
         c, k = divmod(t, n_run)
         trenes, ent = r if registrar else (r, None)
@@ -213,6 +218,12 @@ def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: 
         if trenes:
             u = np.fromiter(trenes.keys(), dtype=np.int64)
             cuenta[u] = [len(v) for v in trenes.values()]
+            if isi:
+                for j, v in trenes.items():
+                    if len(v) >= 5:
+                        d = np.diff(v)
+                        cv_suma[j] += d.std() / d.mean()
+                        cv_n[j] += 1
         tasas[c, k] = cuenta[idx_sal] / t_s
         if registrar:
             R[c] += cuenta / t_s / n_run
@@ -223,6 +234,9 @@ def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: 
     if verbose:
         print(f"    [{etiqueta}] {len(trabajos)} ensayos en {pared:.0f} s", flush=True)
     out = ResultadoBateria(tasas, [n for n, _ in conds], ids, etiqueta, meta)
+    if registrar and isi:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return out, R, E, (cv_suma / cv_n).astype(np.float32)
     return (out, R, E) if registrar else out
 
 
