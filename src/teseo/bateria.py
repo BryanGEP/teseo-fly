@@ -150,19 +150,21 @@ class ResultadoBateria:
 _MOSCAS = {}
 
 
-def mosca_compilada(t_run_ms: float, bateria=BATERIA, registro: bool = False):
+def mosca_compilada(t_run_ms: float, bateria=BATERIA, registro: bool = False, regular: bool = False):
     """Binario compilado para la batería (uno por proceso, duración de ensayo y tipo).
 
-    registro=True compila la variante que además acumula la entrada sináptica.
+    registro=True compila la variante que además acumula la entrada sináptica;
+    regular=True, la que admite el modo "tasa_regular" (más lenta).
     """
     from brian2 import ms
 
     from .motor import MoscaCompilada
     from .simulacion import parametros_shiu
 
-    clave = (float(t_run_ms), tuple(candidatos(bateria)), registro)
+    clave = (float(t_run_ms), tuple(candidatos(bateria)), registro, regular)
     if clave not in _MOSCAS:
-        _MOSCAS[clave] = MoscaCompilada(candidatos(bateria), parametros_shiu(t_run=t_run_ms * ms), registro=registro)
+        _MOSCAS[clave] = MoscaCompilada(candidatos(bateria), parametros_shiu(t_run=t_run_ms * ms), registro=registro,
+                                        regular=regular)
     return _MOSCAS[clave]
 
 
@@ -192,7 +194,10 @@ def correr_bateria(etiqueta: str, semilla_base: int, n_run: int = 20, t_run_ms: 
         return _correr_bateria_runtime(etiqueta, semilla_base, n_run, t_run_ms, silenciar, bateria, n_proc, backend, verbose)
 
     t0 = time.perf_counter()
-    mosca = mosca_compilada(t_run_ms, bateria, registro=registrar)
+    from .motor import MODOS
+
+    regular = config is not None and bool(np.any(config.modo == MODOS["tasa_regular"]))
+    mosca = mosca_compilada(t_run_ms, bateria, registro=registrar, regular=regular)
     ids = salidas().flywire_id.to_numpy()
     idx_sal = np.array([mosca.fly2i[int(i)] for i in ids])
     conds = condiciones(bateria)

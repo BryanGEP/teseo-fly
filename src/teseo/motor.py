@@ -119,6 +119,10 @@ _UMBRAL = (
     " or (modo_i == 1 and rand() < clip(a_r * g / mV + b_r, 0, c_r) * Hz * dt)"
     " or (modo_i == 2 and g > a_r * mV and rand() < b_r * Hz * dt)"
     " or (modo_i == 4 and rand() < clip(a_r * (v - v_0) / mV + b_r, 0, c_r) * Hz * dt)"
+)
+# Solo en el binario "regular": mencionar `lastspike` y `t` hace que Brian los lea
+# para las 127 400 neuronas en cada paso (~25 % más lento), así que va aparte.
+_UMBRAL_REGULAR = (
     " or (modo_i == 5 and (t - lastspike) * clip(a_r * (v - v_0) / mV + b_r, 0, c_r) * Hz > alfa_reg"
     "     and rand() < clip(a_r * (v - v_0) / mV + b_r, 0, c_r) * Hz * dt / (1 - alfa_reg))"
 )
@@ -139,9 +143,11 @@ def hay_compilador() -> bool:
     return os.name != "nt" and shutil.which("g++") is not None
 
 
-def _huella_build(candidatos, params, ruta_comp, ruta_con, registro=False) -> str:
+def _huella_build(candidatos, params, ruta_comp, ruta_con, registro=False, regular=False) -> str:
     h = hashlib.sha256()
-    h.update(f"{VERSION_MODELO}|registro={registro}|alfa={ALFA_REGULAR!r}".encode())
+    h.update(f"{VERSION_MODELO}|registro={registro}".encode())
+    if regular:
+        h.update(f"|regular|alfa={ALFA_REGULAR!r}".encode())
     h.update(json.dumps([int(c) for c in candidatos]).encode())
     for k in _PARAMS_COMPILADOS:
         h.update(f"{k}={params[k]!r}".encode())
@@ -209,7 +215,7 @@ class MoscaCompilada:
     """
 
     def __init__(self, candidatos, params, ruta_comp=None, ruta_con=None, dir_build: Path | None = None,
-                 registro: bool = False):
+                 registro: bool = False, regular: bool = False):
         from .simulacion import RUTA_COMP_630, RUTA_CON_630
 
         self.ruta_comp = Path(ruta_comp or RUTA_COMP_630)
@@ -218,13 +224,14 @@ class MoscaCompilada:
         self.params = params
         self.t_run_s = float(params["t_run"])
         self.registro = registro
+        self.regular = regular
 
         df_comp = pd.read_csv(self.ruta_comp, index_col=0)
         self.fly2i = {int(f): i for i, f in enumerate(df_comp.index)}
         self.i2fly = np.array(df_comp.index, dtype=np.int64)
         self.n_neuronas = len(df_comp)
 
-        huella = _huella_build(self.candidatos, params, self.ruta_comp, self.ruta_con, registro)
+        huella = _huella_build(self.candidatos, params, self.ruta_comp, self.ruta_con, registro, regular)
         self.dir = Path(dir_build or DIR_BUILD) / huella
         t0 = time.perf_counter()
         self._construir()
@@ -240,7 +247,7 @@ class MoscaCompilada:
             N=self.n_neuronas,
             model=p["eqs"] + _EQS_EXTRA + (_EQS_REGISTRO if self.registro else ""),
             method="linear",
-            threshold=_UMBRAL,
+            threshold=_UMBRAL + (_UMBRAL_REGULAR if self.regular else ""),
             reset=_RESET,
             refractory="rfc",
             name="default_neurons",
@@ -330,6 +337,8 @@ class MoscaCompilada:
             rfc[np.isin(config.modo, [MODOS[k] for k in ("tasa", "binaria", "congelada", "tasa_filtrada",
                                                          "tasa_regular")])] = 0.0
             modo_i, a, b, c = _compactar(config)
+            if np.any(modo_i == 5) and not self.regular:
+                raise RuntimeError("tasa_regular requiere un binario compilado con regular=True")
             args += [self._arg("modo_i", modo_i), self._arg("a_r", a), self._arg("b_r", b), self._arg("c_r", c)]
         args.append(self._arg("rfc", rfc))
         return args
