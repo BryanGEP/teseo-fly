@@ -338,29 +338,36 @@ moscas del piloto (100 % y 2 % de hubs).
 
 ## Resultados (mismas semillas para todas: números aleatorios comunes)
 
-| | tasa | (a) tope | (b) filtrada | (c) filtrada + tope |
-|---|---|---|---|---|
-| R² del ajuste (mediana, activas) | 0,984 | 0,986 | 0,984 | 0,986 |
-| **R² dentro de la red al 100 %** (mediana) | 0,14 | 0,46 | **0,78** | 0,71 |
-| tasa media de las activas al 100 % (× original) | 4,35 | 0,95 | 2,26 | **0,97** |
-| neurona de 58 Hz: distancia_ref / z | 0,92 / 0,88 | 0,94 / 0,90 | 0,96 / 0,91 | 0,96 / 0,92 |
-| **100 %: distancia_ref** (2 semillas) | 17,0 | 6,5 | 6,3 | **5,2** |
-| 100 %: distancia_z | 2,55 | 3,07 | 2,14 | 2,48 |
-| 100 %: Pearson | 0,69 | 0,91 | 0,94 | **0,94** |
-| **100 %: varianza entre ensayos (× original)** | 56 | **3,2** | 16 | 4,0 |
-| 2 % hubs primero: distancia_ref | 16,4 | **1,83** | 9,0 | 1,88 |
-| 20 % aleatorio: distancia_ref | 3,36 | 3,51 | **2,95** | 3,26 |
+(d) se añadió después (ver "Variante (d)" abajo) y usa las mismas semillas.
+
+| | tasa | (a) tope | (b) filtrada | (c) filtrada + tope | (d) regular |
+|---|---|---|---|---|---|
+| R² del ajuste (mediana, activas) | 0,984 | 0,986 | 0,984 | 0,986 | 0,986 |
+| **R² dentro de la red al 100 %** (mediana) | 0,14 | 0,46 | 0,78 | 0,71 | **0,80** |
+| tasa media de las activas al 100 % (× original) | 4,35 | 0,95 | 2,26 | 0,97 | **1,01** |
+| **CV de los ISI de las activas al 100 %** (mediana; original 0,44) | — | — | — | 0,97 | **0,48** |
+| neurona de 58 Hz: distancia_ref / z | 0,92 / 0,88 | 0,94 / 0,90 | 0,96 / 0,91 | 0,96 / 0,92 | 0,92 / 0,90 |
+| **100 %: distancia_ref** (2 semillas) | 17,0 | 6,5 | 6,3 | **5,24** (5,32 / 5,16) | 5,50 (5,41 / 5,58) |
+| 100 %: distancia_z | 2,55 | 3,07 | 2,14 | 2,48 | 2,87 |
+| 100 %: Pearson | 0,69 | 0,91 | 0,94 | 0,94 | **0,96** |
+| **100 %: varianza entre ensayos (× original)** | 56 | 3,2 | 16 | 4,0 | **1,9** |
+| 2 % hubs primero: distancia_ref | 16,4 | 1,83 | 9,0 | 1,88 | **1,43** |
+| 20 % aleatorio: distancia_ref | 3,36 | 3,51 | 2,95 | 3,26 | **2,60** |
 
 Referencias: línea base de pares en modo completo, distancia_ref ≤ 0,97 y
 distancia_z ≤ 0,92. Entre réplicas, la razón de varianza va de 0,94 a 1,13.
+CV de los ISI en la original: mediana 0,44 (p10–p90: 0,28–0,65; 763 de las
+1 068 activas con ≥ 5 spikes en algún ensayo). Se mide como el CV dentro de
+cada ensayo de 1 s, promediado sobre los ensayos (registro en modo completo,
+misma semilla para todas; `results/fase2/registros/`, no versionado).
 
 ## Criterios pedidos
 
-| Criterio | tasa | (a) | (b) | (c) |
-|---|---|---|---|---|
-| neurona de 58 Hz dentro de la línea base (distancia_ref ≤ 0,97) | ✅ | ✅ | ✅ | ✅ |
-| R² mediano ≥ 0,95 (ajuste) | ✅ | ✅ | ✅ | ✅ |
-| varianza al 100 % ≤ 3 × original | ❌ 56× | ❌ 3,2× | ❌ 16× | ❌ 4,0× |
+| Criterio | tasa | (a) | (b) | (c) | (d) |
+|---|---|---|---|---|---|
+| neurona de 58 Hz dentro de la línea base (distancia_ref ≤ 0,97) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| R² mediano ≥ 0,95 (ajuste) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| varianza al 100 % ≤ 3 × original | ❌ 56× | ❌ 3,2× | ❌ 16× | ❌ 4,0× | ✅ 1,9× |
 
 Notas honestas sobre los criterios:
 
@@ -369,25 +376,106 @@ Notas honestas sobre los criterios:
   distingue. Contra el rango de las *medianas por réplica* (≤ 0,89), más
   estricto, ninguna pasa, ni el control.
 - **R² del ajuste:** todas pasan casi por construcción (el tope solo puede
-  quitar error, y la versión filtrada tiene el mismo ajuste). El R² que sí
-  distingue es el R² dentro de la red, y ahí ninguna llega a 0,95.
-- **Varianza:** ninguna baja de 3×. La más cercana es (a), con 3,2×. La
-  varianza extra que queda viene de que las unidades son Poisson: el LIF
-  original dispara de forma bastante más regular para una entrada dada.
+  quitar error, y las versiones filtradas tienen el mismo ajuste). El R² que
+  sí distingue es el R² dentro de la red, y ahí ninguna llega a 0,95.
+- **Varianza:** solo (d) baja de 3×. El resto de la varianza extra venía de
+  que las unidades eran Poisson (CV ≈ 1), mientras el LIF original es más
+  regular (CV ≈ 0,44).
 
-## Elección: (c) `tasa_filtrada_tope`
+## Variante (d): disparo regular
 
-Es la mejor en la métrica principal donde importa: al 100 %, distancia_ref
-5,2 frente a 6,5 / 6,3 / 17, y Pearson 0,94. Mantiene la tasa media correcta
-(0,97×). Conserva casi toda la ganancia del tope con hubs (1,88 frente a 1,83)
-y casi toda la del filtro dentro de la red (R² 0,71 frente a 0,78). Paga 4,0×
-de varianza frente a 3,2× de (a). Como `distancia_ref` ya penaliza la
-varianza extra, prefiero la variante que gana en esa métrica.
+Pedido: mismo ajuste y tope que (c), pero con disparo regular (integrador
+determinista o gamma de orden alto) en lugar de Poisson.
 
-Si se quiere cumplir también el criterio de varianza, el paso natural es
-reemplazar el Poisson por disparo regular a la misma tasa (acumular fase
-λ·dt y disparar al llegar a 1). No requiere variables nuevas en el modo con
-tope sobre `g`, porque `v` queda libre. No se probó aquí.
+Implementación: un integrador de fase o un contador de eventos gamma
+necesita una variable de estado nueva por neurona. En este motor eso es caro,
+porque Brian lee todas las variables del umbral de las 127 400 neuronas en
+cada paso, y además la ReLU no es compatible con el integrador `linear` del
+modelo. En su lugar se usó un **proceso de renovación con tiempo muerto
+relativo**, que solo necesita `lastspike` (ya existe por el periodo
+refractario):
 
-Tiempo de la comparación: 33 min (más 5 min del reajuste y ~25 min de la
-corrida que falló por las referencias perdidas, ya corregidas en el motor).
+```
+λ = clip(a·(v − v_0)/mV + b, 0, tope)
+dispara si  (t − lastspike)·λ > α   y   rand() < λ·dt / (1 − α)
+```
+
+Con λ constante, el ISI es α/λ + Exp(media (1 − α)/λ): media exactamente 1/λ
+y **CV = 1 − α**. Es como un gamma de orden alto, pero con un CV que se elige
+directamente. Se usó un α global de 0,56, para apuntar al CV mediano de la
+original (0,44). Resultado: CV medido al 100 % = 0,48. Esa cláusula del umbral
+va en un binario aparte (`regular=True`), porque mencionar `lastspike` y `t`
+haría más lentas todas las demás corridas.
+
+Verificaciones: con el motor v7 (y con el binario sin la cláusula regular),
+la mosca original y la variante (c) dan resultados bit a bit idénticos a los
+del motor v6.
+
+## Decisión
+
+Regla fijada de antemano: usar (d) si baja la varianza al 100 % a ≤ 3× **sin
+empeorar** distancia_ref al 100 % ni el 2 % de hubs; si no, usar (c).
+
+- Varianza: 1,9× ✅
+- 2 % de hubs: 1,43 frente a 1,88 ✅ (mejora)
+- distancia_ref al 100 %: 5,50 frente a 5,24 ❌. Empeora ~5 %, y las dos
+  semillas de (d) (5,41 y 5,58) quedan por encima de las dos de (c) (5,32 y
+  5,16): no es ruido.
+
+**Nivel de tasa del barrido: (c) `tasa_filtrada_tope`.** (d) `tasa_regular`
+queda como nivel extra, solo en orden aleatorio y con 1 semilla
+(`results/fase2/decision_tasa.json`). Ojo: (d) es mejor que (c) en casi todo
+lo demás (R² en la red, tasa media, Pearson, varianza, hubs, 20 % aleatorio).
+La regla la descarta solo por el punto de 100 %. Si se quiere cambiar, basta
+con editar `decision_tasa.json`: el barrido corre primero los niveles fijos,
+así que el cambio no desperdicia simulaciones ya hechas.
+
+## Resultado en sí mismo: "copia local perfecta, red distinta"
+
+Cada neurona de reemplazo, mirada aislada, es una copia casi perfecta de la
+original: el ajuste estático explica el 98–99 % de la variación de su tasa
+entre condiciones (R² mediano 0,984–0,986), y reemplazar *una sola*
+neurona, incluso la más activa, deja a la mosca dentro de la línea base. Sin
+embargo, cuando **todas** las neuronas activas se reemplazan a la vez, el R²
+de cada neurona *dentro de la red* (sus tasas por condición frente a las de
+la original) cae a 0,14 con el modelo ingenuo y no pasa de 0,80 con el mejor.
+La mosca resultante está a 5–17 desviaciones típicas de la original.
+
+La brecha entre "cada pieza es fiel" y "el conjunto es fiel" no la cierra un
+mejor ajuste por neurona, porque el ajuste ya es casi perfecto. Viene de lo
+que el ajuste por medias no captura: las fluctuaciones de la entrada (sesgo de
+Jensen), la regularidad del disparo (CV 1 frente a 0,44) y, sobre todo, que
+los pequeños errores de cada pieza **se realimentan** en los lazos
+recurrentes. Cada mejora local que redujo esa realimentación (tope, filtro,
+disparo regular) subió el R² en la red de 0,14 a 0,80, sin cambiar el R²
+aislado. Para el barco de Teseo, esto dice que la identidad no se conserva
+pieza a pieza: una tabla puede ser idéntica a la que reemplaza y el barco
+igual navegar distinto, porque lo que importa es cómo las piezas se corrigen
+o se amplifican entre sí.
+
+Tiempos: comparación de (a)–(c) 33 min; CV de la original 5 min; (c) con CV
+y (d) 22 min; más ~25 min de una corrida que falló por las referencias
+perdidas (ya corregido en el motor).
+
+---
+
+# Fase 2c — Barrido completo (en curso)
+
+Script: `experiments/fase2_barrido.py` (reanudable). Resultados en
+`results/fase2/barrido/`.
+
+| | |
+|---|---|
+| Eje principal | fracción de las **1 068 neuronas activas** reemplazadas; las inactivas quedan originales |
+| Fracciones | 0,2 · 0,5 · 1 · 2 · 5 · 10 · 20 · 35 · 50 · 75 · 100 % (2 a 1 068 neuronas) |
+| Órdenes | aleatorio, hubs primero, hubs al final, por región (`super_class`), restringidos a las activas |
+| Semillas | 0, 1, 2 (orden y simulación; semillas de simulación distintas de las del piloto) |
+| Niveles | binaria, congelada, silenciada y (c) `tasa_filtrada_tope`; extra: (d) `tasa_regular`, aleatorio, semilla 0 |
+| Modo | rápido para todo; verificación en modo completo en orden aleatorio, semilla 0, fracciones ≤ 5 %, niveles principales |
+| Moscas | 503 rápidas + 20 completas (el 100 % es la misma mosca para todos los órdenes y se corre una vez por semilla) |
+| Excluidas siempre | neuronas de estímulo (206) y salidas medidas (1 173), como en el piloto |
+
+**Estimación** (medida antes de arrancar, `barrido/estimacion.json`): 86 s por
+mosca rápida y 297 s por mosca completa, ~**13,5 h**. La máquina está más lenta
+que en el piloto (65 s por mosca). Unos 10 s se deben al parámetro de tope,
+que Brian lee en cada paso, y el resto al estado actual de WSL.
