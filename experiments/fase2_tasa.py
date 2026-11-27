@@ -18,7 +18,8 @@ Pruebas por variante:
 Criterios (pedido): neurona de 58 Hz dentro de la línea base; R² mediano ≥ 0,95;
 al 100 %, la varianza entre ensayos ≤ 3 veces la original.
 
-Uso (WSL):  python experiments/fase2_tasa.py
+Uso (WSL):  python experiments/fase2_tasa.py [--variantes tasa_filtrada_tope tasa_regular]
+            python experiments/fase2_tasa.py --solo-cv-original
 """
 from __future__ import annotations
 
@@ -54,7 +55,23 @@ def r2_en_red(R_orig, R_var, idx) -> np.ndarray:
     return np.where(ss_tot > 0, 1 - ss_res / np.where(ss_tot > 0, ss_tot, 1), np.nan)
 
 
-def main():
+def registro(nombre: str, config=None):
+    """Registro (modo completo, semilla de registro_s0) con tasas y CV de ISI por neurona; en caché."""
+    from teseo.bateria import correr_bateria
+
+    ruta = DIR_SAL / "registros" / f"{nombre}.npz"
+    if ruta.exists():
+        d = np.load(ruta)
+        return d["R"], d["CV"]
+    print(f">>> registro {nombre}", flush=True)
+    _, R, _, CV = correr_bateria(f"reg_{nombre}", semilla_replica(0), n_run=20, t_run_ms=1000.0, config=config,
+                                 registrar=True, isi=True)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(ruta, R=R, CV=CV)
+    return R, CV
+
+
+def main(variantes):
     t_ini = time.perf_counter()
     m = ModelosReemplazo.cargar(DIR_SAL / "modelos.npz")
     reps_c = replicas("completo", 12)
@@ -62,8 +79,8 @@ def main():
     e = elegibles()
     activas = e[m.activa[e]]
     n58 = neuronas_validacion(m)["mas_activa"]
-    reg = np.load(DIR_SAL / "registro_s0.npz")
-    R_orig = reg["R"]
+    R_orig, CV_orig = registro("original")
+    assert np.array_equal(R_orig, np.load(DIR_SAL / "registro_s0.npz")["R"]), "el registro original cambió"
 
     # Referencia de la varianza: cada réplica contra las demás
     var_base = [razon_varianza(r, [x for x in reps_r if x is not r]) for r in reps_r]
@@ -75,8 +92,11 @@ def main():
         ("hubs_f002", "rapido", SEMILLA + 100_000, primeras(orden("hubs_primero", 0), 0.02)),
         ("aleat_f020", "rapido", SEMILLA + 100_000, primeras(orden("aleatorio", 0), 0.20)),
     ]
-    filas, resumen = [], {}
-    for var in VARIANTES_TASA:
+    ruta_csv, ruta_json = DIR_SAL / "variantes_tasa.csv", DIR_SAL / "variantes_tasa.json"
+    previo = json.loads(ruta_json.read_text(encoding="utf-8")) if ruta_json.exists() else {"variantes": {}}
+    filas_prev = pd.read_csv(ruta_csv) if ruta_csv.exists() else pd.DataFrame(columns=["variante"])
+    filas, resumen = [], dict(previo["variantes"])
+    for var in variantes:
         t0 = time.perf_counter()
         for nombre, modo, sem, idx in pruebas:
             res = mosca(f"v6_{var}_{nombre}", modo, sem, config=m.configurar(var, idx))
@@ -86,17 +106,17 @@ def main():
             if nombre.startswith("f100"):
                 fila["razon_varianza"] = razon_varianza(res, reps)
             filas.append(fila)
-        res, R, _ = mosca(f"v6_{var}_registro_f100", "completo", semilla_replica(0), config=m.configurar(var, e),
-                          registrar=True)
+        R, CV = registro(f"{var}_f100", m.configurar(var, e))
         r2 = r2_en_red(R_orig, R, activas)
         tasa_rel = float(R[:, activas].mean() / R_orig[:, activas].mean())
         df_v = pd.DataFrame([f for f in filas if f["variante"] == var]).set_index("prueba")
-        r2_aj = m.r2_tasa_tope if var.endswith("_tope") else m.r2_tasa
+        r2_aj = m.r2_tasa_tope if ("tope" in var or var == "tasa_regular") else m.r2_tasa
         resumen[var] = {
             "r2_ajuste_mediana": float(np.nanmedian(r2_aj[activas])),
             "r2_en_red_100pct_mediana": float(np.nanmedian(r2)),
             "r2_en_red_100pct_frac_mayor_0.9": float(np.nanmean(r2 > 0.9)),
             "tasa_activas_100pct_relativa": tasa_rel,
+            "cv_isi_100pct_mediana": float(np.nanmedian(CV[activas])),
             "neurona_58hz_distancia_ref": float(df_v.loc["neurona_58hz", "distancia_ref"]),
             "neurona_58hz_distancia_z": float(df_v.loc["neurona_58hz", "distancia_z"]),
             "neurona_58hz_distancia_max": float(df_v.loc["neurona_58hz", "distancia_max"]),
@@ -120,24 +140,39 @@ def main():
             "r2_ajuste_mediana_>=0.95": r["r2_ajuste_mediana"] >= 0.95,
             "varianza_100pct_<=3x": r["f100_razon_varianza"] <= 3.0,
         }
-    pd.DataFrame(filas).to_csv(DIR_SAL / "variantes_tasa.csv", index=False)
+    filas_prev = filas_prev[~filas_prev.variante.isin(variantes)]
+    pd.concat([filas_prev, pd.DataFrame(filas)], ignore_index=True).to_csv(ruta_csv, index=False)
     salida = {"limite_linea_base_completo": lim,
               "razon_varianza_entre_replicas": {"min": float(min(var_base)), "max": float(max(var_base))},
-              "variantes": resumen, "tiempo_total_min": round((time.perf_counter() - t_ini) / 60, 1)}
-    (DIR_SAL / "variantes_tasa.json").write_text(json.dumps(salida, indent=2, ensure_ascii=False), encoding="utf-8")
-
-    # ¿El control reproduce el piloto (motor v5)?
-    for nombre, etq in (("f100_s0", "tasa_aleatorio_s0_f100"), ("hubs_f002", "tasa_hubs_primero_s0_f002")):
-        from teseo.bateria import ResultadoBateria
-        a = ResultadoBateria.cargar(DIR_SAL / "moscas" / "rapido" / f"{etq}.npz")
-        b = ResultadoBateria.cargar(DIR_SAL / "moscas" / "rapido" / f"v6_tasa_{nombre}.npz")
-        print(f"Control {nombre} idéntico al piloto: {np.array_equal(a.tasas, b.tasas)}")
+              "cv_isi_original_mediana": float(np.nanmedian(CV_orig[activas])),
+              "cv_isi_original_p10_p90": [float(np.nanpercentile(CV_orig[activas], q)) for q in (10, 90)],
+              "cv_isi_original_n_neuronas": int(np.isfinite(CV_orig[activas]).sum()),
+              "variantes": resumen}
+    ruta_json.write_text(json.dumps(salida, indent=2, ensure_ascii=False), encoding="utf-8")
 
     tabla = pd.DataFrame({v: {k: (round(x, 3) if isinstance(x, float) else x) for k, x in r.items() if k != "criterios"}
                           for v, r in resumen.items()})
     print(tabla.to_string())
+    print(json.dumps({k: v for k, v in salida.items() if k.startswith("cv_")}, indent=2))
     print(json.dumps({v: r["criterios"] for v, r in resumen.items()}, indent=2))
+    print(f"Tiempo: {(time.perf_counter() - t_ini) / 60:.1f} min")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--variantes", nargs="+", default=list(VARIANTES_TASA))
+    ap.add_argument("--solo-cv-original", action="store_true", help="solo mide el CV de ISI de la mosca original")
+    a = ap.parse_args()
+    if a.solo_cv_original:
+        m = ModelosReemplazo.cargar(DIR_SAL / "modelos.npz")
+        e = elegibles()
+        _, CV = registro("original")
+        cv = CV[e[m.activa[e]]]
+        print(json.dumps({"mediana": float(np.nanmedian(cv)), "p10": float(np.nanpercentile(cv, 10)),
+                          "p25": float(np.nanpercentile(cv, 25)), "p75": float(np.nanpercentile(cv, 75)),
+                          "p90": float(np.nanpercentile(cv, 90)), "n": int(np.isfinite(cv).sum()),
+                          "n_activas": int(len(cv))}, indent=2))
+    else:
+        main(a.variantes)
