@@ -77,7 +77,8 @@ def test_variantes_tasa():
     assert np.all(m.r2_tasa_tope[m.activa] >= m.r2_tasa[m.activa] - 1e-12)  # el tope solo quita error
     idx = [0, 2]
     for var, interno, con_tope in (("tasa", 1, False), ("tasa_tope", 1, True),
-                                   ("tasa_filtrada", 4, False), ("tasa_filtrada_tope", 4, True)):
+                                   ("tasa_filtrada", 4, False), ("tasa_filtrada_tope", 4, True),
+                                   ("tasa_regular", 5, True)):
         modo_i, a, b, c = _compactar(m.configurar(var, idx))
         assert np.all(modo_i[idx] == interno) and modo_i[1] == 0 and modo_i[3] == 0
         assert np.allclose(a[idx], m.g_r[idx] * 1e-3) and np.allclose(b[idx], m.b_r[idx])

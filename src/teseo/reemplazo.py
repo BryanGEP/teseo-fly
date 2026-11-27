@@ -13,8 +13,10 @@ Variantes de "tasa" (Fase 2, Paso 1 de la segunda tanda; ver notes/fase2.md):
   "tasa_tope"           tasa con tope por neurona = su tasa máxima observada.
   "tasa_filtrada"       tasa sobre v − v_0 (= g filtrada con 20 ms; ver motor.py).
   "tasa_filtrada_tope"  las dos cosas.
+  "tasa_regular"        como tasa_filtrada_tope, pero con disparo más regular que
+                        Poisson (renovación con tiempo muerto relativo; motor.py).
 
-Las cuatro usan los mismos g y b: el ajuste es sobre medias por condición, y
+Todas usan los mismos g y b: el ajuste es sobre medias por condición, y
 filtrar no cambia la media de la entrada.
 
 Ajuste
@@ -57,7 +59,7 @@ import pandas as pd
 from .motor import MODOS, ConfigNeuronas
 
 NIVELES = ("tasa", "binaria", "congelada", "silenciada")
-VARIANTES_TASA = ("tasa", "tasa_tope", "tasa_filtrada", "tasa_filtrada_tope")
+VARIANTES_TASA = ("tasa", "tasa_tope", "tasa_filtrada", "tasa_filtrada_tope", "tasa_regular")
 
 
 @dataclass
@@ -89,9 +91,9 @@ class ModelosReemplazo:
         if idx.size == 0:
             return c
         if nivel in VARIANTES_TASA:
-            c.modo[idx] = MODOS["tasa_filtrada" if "filtrada" in nivel else "tasa"]
+            c.modo[idx] = MODOS[nivel if nivel == "tasa_regular" else ("tasa_filtrada" if "filtrada" in nivel else "tasa")]
             c.g_r[idx], c.b_r[idx] = self.g_r[idx], self.b_r[idx]
-            if nivel.endswith("_tope"):
+            if nivel.endswith("_tope") or nivel == "tasa_regular":
                 c.tope[idx] = self.r_max[idx]
             return c
         if nivel not in MODOS:

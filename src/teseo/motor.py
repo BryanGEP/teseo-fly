@@ -25,7 +25,17 @@ sinapsis y reset) con dos agregados que no alteran la dinámica original:
         binaria        Poisson a b Hz si g > a mV, si no 0
         silenciada     nunca dispara
 
+        tasa_regular   como tasa_filtrada, pero con disparo más regular que Poisson
+                       (ver abajo)
+
     `c` es el tope de tasa de la neurona (1e5 Hz = sin tope).
+
+    "tasa_regular" es un proceso de renovación con tiempo muerto relativo: con
+    λ = clip(a·(v − v_0)/mV + b, 0, c), la neurona no puede disparar mientras
+    edad·λ ≤ α (edad = t − lastspike) y después dispara como Poisson a λ/(1 − α).
+    Con λ constante, el ISI es α/λ + Exp(media (1 − α)/λ): media 1/λ y CV = 1 − α.
+    No necesita variables nuevas, porque `lastspike` ya existe por el periodo
+    refractario. α (`ALFA_REGULAR`) es global y queda fijo al compilar.
 
     La "entrada sináptica" de una neurona de reemplazo es su propia `g`, la
     corriente sináptica del LIF (filtrada con tau = 5 ms). En el original `g`
@@ -74,7 +84,10 @@ import numpy as np
 import pandas as pd
 
 DIR_BUILD = Path(os.environ.get("TESEO_BUILD", Path.home() / ".cache" / "teseo" / "build"))
-VERSION_MODELO = "reemplazable-v6"  # cambia el hash del build si cambia el modelo
+VERSION_MODELO = "reemplazable-v7"  # cambia el hash del build si cambia el modelo
+# α de "tasa_regular": CV objetivo = 1 − α (ver notes/fase2.md, Fase 2c).
+# 0,56 = 1 − 0,44, la mediana del CV de los ISI de las neuronas activas en la original.
+ALFA_REGULAR = float(os.environ.get("TESEO_ALFA_REGULAR", "0.56"))
 
 _CODIGO_SEMILLA = """
 {
@@ -106,14 +119,17 @@ _UMBRAL = (
     " or (modo_i == 1 and rand() < clip(a_r * g / mV + b_r, 0, c_r) * Hz * dt)"
     " or (modo_i == 2 and g > a_r * mV and rand() < b_r * Hz * dt)"
     " or (modo_i == 4 and rand() < clip(a_r * (v - v_0) / mV + b_r, 0, c_r) * Hz * dt)"
+    " or (modo_i == 5 and (t - lastspike) * clip(a_r * (v - v_0) / mV + b_r, 0, c_r) * Hz > alfa_reg"
+    "     and rand() < clip(a_r * (v - v_0) / mV + b_r, 0, c_r) * Hz * dt / (1 - alfa_reg))"
 )
 # Reset de Shiu ('v = v_rst; w = 0; g = 0 * mV'; `w` es una variable temporal sin
 # efecto), salvo que las neuronas de reemplazo no reinician `g`, y las de tasa
-# filtrada tampoco `v` (v_rst + 0 = v_rst exacto en las originales).
-_RESET = "v = v_rst + (v - v_rst) * int(modo_i == 4); g = g * int(modo_i != 0)"
+# filtrada/regular tampoco `v` (v_rst + 0 = v_rst exacto en las originales).
+_RESET = "v = v_rst + (v - v_rst) * int(modo_i >= 4); g = g * int(modo_i != 0)"
 
 # Códigos externos (los que usa ConfigNeuronas / reemplazo.py).
-MODOS = {"original": 0, "tasa": 1, "binaria": 2, "congelada": 3, "silenciada": 4, "tasa_filtrada": 5}
+MODOS = {"original": 0, "tasa": 1, "binaria": 2, "congelada": 3, "silenciada": 4, "tasa_filtrada": 5,
+         "tasa_regular": 6}
 
 # Parámetros que quedan "horneados" en el binario.
 _PARAMS_COMPILADOS = ("t_run", "v_0", "v_rst", "v_th", "t_mbr", "tau", "t_rfc", "t_dly", "w_syn", "f_poi", "eqs", "eq_th", "eq_rst")
@@ -125,7 +141,7 @@ def hay_compilador() -> bool:
 
 def _huella_build(candidatos, params, ruta_comp, ruta_con, registro=False) -> str:
     h = hashlib.sha256()
-    h.update(f"{VERSION_MODELO}|registro={registro}".encode())
+    h.update(f"{VERSION_MODELO}|registro={registro}|alfa={ALFA_REGULAR!r}".encode())
     h.update(json.dumps([int(c) for c in candidatos]).encode())
     for k in _PARAMS_COMPILADOS:
         h.update(f"{k}={params[k]!r}".encode())
@@ -163,7 +179,7 @@ def _compactar(c: ConfigNeuronas):
     a = np.zeros(len(m), dtype=np.float32)
     b = np.zeros(len(m), dtype=np.float32)
     tope = np.zeros(len(m), dtype=np.float32)
-    for externo, interno in (("tasa", 1), ("tasa_filtrada", 4)):
+    for externo, interno in (("tasa", 1), ("tasa_filtrada", 4), ("tasa_regular", 5)):
         t = m == MODOS[externo]
         modo_i[t], a[t], b[t] = interno, c.g_r[t] * 1e-3, c.b_r[t]          # Hz/V -> Hz/mV
         tope[t] = np.minimum(c.tope[t], SIN_TOPE)
@@ -175,7 +191,7 @@ def _compactar(c: ConfigNeuronas):
     # Unidades cuya tasa es 0 para cualquier entrada (las que nunca dispararon en la
     # batería) son exactamente equivalentes a silenciadas, pero sin gastar un
     # número aleatorio por paso: se pasan a modo 3.
-    nula = (((modo_i == 1) | (modo_i == 4)) & (((a == 0) & (b <= 0)) | (tope <= 0))) | ((modo_i == 2) & (b <= 0))
+    nula = (np.isin(modo_i, (1, 4, 5)) & (((a == 0) & (b <= 0)) | (tope <= 0))) | ((modo_i == 2) & (b <= 0))
     modo_i[nula] = 3
     return modo_i, a, b, tope
 
@@ -228,7 +244,7 @@ class MoscaCompilada:
             reset=_RESET,
             refractory="rfc",
             name="default_neurons",
-            namespace=p,
+            namespace={**p, "alfa_reg": ALFA_REGULAR},
             dtype=_DTYPES,
         )
         neu.v = p["v_0"]
@@ -311,7 +327,8 @@ class MoscaCompilada:
             config.modo[[self.fly2i[int(f)] for f in silenciar]] = MODOS["silenciada"]
         if config is not None and np.any(config.modo != 0):
             # Las unidades Poisson no tienen refractario (su tasa ya es la objetivo).
-            rfc[np.isin(config.modo, [MODOS[k] for k in ("tasa", "binaria", "congelada", "tasa_filtrada")])] = 0.0
+            rfc[np.isin(config.modo, [MODOS[k] for k in ("tasa", "binaria", "congelada", "tasa_filtrada",
+                                                         "tasa_regular")])] = 0.0
             modo_i, a, b, c = _compactar(config)
             args += [self._arg("modo_i", modo_i), self._arg("a_r", a), self._arg("b_r", b), self._arg("c_r", c)]
         args.append(self._arg("rfc", rfc))
