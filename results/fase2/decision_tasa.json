@@ -1,0 +1,11 @@
+{
+  "nivel_tasa": "tasa_filtrada_tope",
+  "nivel_extra": "tasa_regular",
+  "regla": "usar (d) tasa_regular si baja la varianza al 100 % a <= 3x sin empeorar distancia_ref al 100 % ni el 2 % de hubs; si no, (c)",
+  "d_varianza_100pct": 1.946,
+  "d_distancia_ref_100pct_semillas": [5.405, 5.584],
+  "c_distancia_ref_100pct_semillas": [5.320, 5.156],
+  "d_hubs_f002": 1.433,
+  "c_hubs_f002": 1.883,
+  "motivo": "(d) cumple la varianza y mejora el 2 % de hubs, pero empeora distancia_ref al 100 % (~5 %, ambas semillas por encima de las de c). Por la regla, se usa (c); (d) queda como nivel extra (orden aleatorio, 1 semilla)."
+}
