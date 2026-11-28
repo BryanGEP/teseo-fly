@@ -1,0 +1,32 @@
+{
+  "n": 49,
+  "rompen_umbral_1": 15,
+  "fuera_linea_base_0_97": 17,
+  "por_neurotransmisor": {
+    "false": {
+      "": 6,
+      "acetylcholine": 8,
+      "dopamine": 2,
+      "gaba": 13,
+      "glutamate": 5
+    },
+    "true": {
+      "": 1,
+      "acetylcholine": 11,
+      "dopamine": 0,
+      "gaba": 2,
+      "glutamate": 1
+    }
+  },
+  "semilla_1": {
+    "semilla": 1,
+    "posicion_critica_predicha": 25,
+    "indice": 60755,
+    "prefijo_21": 1.0277028323455621,
+    "prefijo_24": 1.0475487574549445,
+    "prefijo_25": 1.3100024481208599,
+    "prefijo_41": 1.8827308086474663,
+    "prefijo_41_sin_25": 1.6721953532150686,
+    "sola": 1.3457088167599156
+  }
+}
