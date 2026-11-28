@@ -1,0 +1,44 @@
+{
+  "nivel_tasa": "tasa_filtrada_tope",
+  "nivel_extra": "tasa_regular",
+  "punto_teseo_ref_mediana": {
+    "binaria|aleatorio": 0.010093379216335392,
+    "binaria|hubs_al_final": 0.02608204668457628,
+    "binaria|hubs_primero": 0.007522585306672915,
+    "binaria|por_region": 0.02202140358658171,
+    "congelada|aleatorio": 0.006936402622150035,
+    "congelada|hubs_al_final": 0.023364008482491847,
+    "congelada|hubs_primero": 0.0065743617360620515,
+    "congelada|por_region": 0.020163206784365784,
+    "silenciada|aleatorio": 0.005865183852302711,
+    "silenciada|hubs_al_final": 0.021344196235096664,
+    "silenciada|hubs_primero": 0.00640395217052233,
+    "silenciada|por_region": 0.016951243350985273,
+    "tasa_filtrada_tope|aleatorio": 0.014392759194800226,
+    "tasa_filtrada_tope|hubs_al_final": 0.04151893645135268,
+    "tasa_filtrada_tope|hubs_primero": 0.029676037805586804,
+    "tasa_filtrada_tope|por_region": 0.022730619909696544,
+    "tasa_regular|aleatorio": 0.006854386650468545
+  },
+  "primera_prueba_rota": {
+    "aleatorio": {
+      "agua": 7,
+      "azucar": 5,
+      "amargo": 1
+    },
+    "hubs_al_final": {
+      "agua": 6,
+      "azucar": 5,
+      "amargo": 1
+    },
+    "hubs_primero": {
+      "agua": 6,
+      "jo_todas": 6
+    },
+    "por_region": {
+      "agua": 7,
+      "jo_ce": 4,
+      "jo_todas": 1
+    }
+  }
+}
