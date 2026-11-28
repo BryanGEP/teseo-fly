@@ -632,7 +632,7 @@ Script: `experiments/fase2_critica.py`. Resultados en `results/fase2/critica/`
 (`pasos.csv`, `solas.csv`, `sin_critica.csv`, `perfiles.csv` y
 `resumen.json`). Todo en modo completo, con el mismo motor de CPU (Brian2
 cpp_standalone) y las mismas semillas de simulación que el barrido, con el
-nivel (c) `tasa_filtrada_tope` y el orden aleatorio. Fueron 30 moscas nuevas
+nivel (c) `tasa_filtrada_tope` y el orden aleatorio. Fueron 29 moscas nuevas
 en ~2,1 h.
 
 ## Diseño
