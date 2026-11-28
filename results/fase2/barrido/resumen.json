@@ -18,13 +18,14 @@
     "tasa_filtrada_tope|hubs_al_final": 0.04151893645135268,
     "tasa_filtrada_tope|hubs_primero": 0.029676037805586804,
     "tasa_filtrada_tope|por_region": 0.022730619909696544,
-    "tasa_regular|aleatorio": 0.006854386650468545
+    "tasa_regular|aleatorio": 0.03261042521489001
   },
   "primera_prueba_rota": {
     "aleatorio": {
-      "agua": 7,
+      "agua": 8,
       "azucar": 5,
-      "amargo": 1
+      "amargo": 1,
+      "jo_ce": 1
     },
     "hubs_al_final": {
       "agua": 6,
