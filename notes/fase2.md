@@ -738,3 +738,160 @@ neuronas que hablan directamente con la neurona de salida. Si se reemplaza
 una de ellas, aun con una copia que explica el 99 % de su tasa, el error que
 queda llega a MN9 sin que nada lo amortigüe. Las neuronas más lejanas de la
 salida pueden equivocarse más sin que se note.
+
+---
+
+# Fase 2d, parte 2 — Las 49 presinápticas de MN9, una por una
+
+Script: `experiments/fase2_mn9.py`. Resultados en `results/fase2/critica/`
+(`presinapticas_mn9.csv` con una fila por neurona y todos sus rasgos,
+`rasgos_rompen.csv` y `resumen_mn9.json`).
+
+**Diseño:**
+- Se reemplazaron, cada una sola, las 49 neuronas activas y reemplazables que
+  hacen sinapsis directa sobre MN9 o sobre MN9 contralateral y disparan a
+  más de 5 Hz en las pruebas de gusto.
+- Nivel (c), modo completo, mismo motor de CPU que el barrido y la misma
+  semilla de simulación para todas: la de la semilla 0 del barrido.
+- Fueron 53 moscas completas y 22 rápidas, en 4,5 h en la sesión tmux `mn9`.
+- "Rompe" significa distancia_ref > 1; las pruebas rotas son las de z > 1.
+
+## Resultado: rompen 15 de 49
+
+17 quedan fuera de la línea base de pares (> 0,97).
+
+| neurona | tipo | NT | sinapsis sobre MN9 (ipsi / contra) | Hz en gusto | distancia_ref | pruebas rotas |
+|---|---|---|---|---|---|---|
+| 21319 | sin anotar | inhibidora | 1 / 8 | 54 | **4,35** | azúcar, amargo, agua |
+| 99364 | CB0393 | ACh | 0 / 2 | 27 | **3,59** | las cinco (también JO) |
+| 56488 | CB0553 izq. | ACh | 424 / 1 | 23 | 1,56 | azúcar, amargo, agua |
+| 4346 | CB0553 der. | ACh | 3 / 472 | 20 | 1,44 | azúcar, amargo, agua |
+| 100552 | CB0051 | ACh | 1 / 3 | 13 | 1,40 | azúcar, agua |
+| 122180 | CB4058 | GABA | 10 / 15 | 23 | 1,39 | azúcar, amargo |
+| 35807 | CB0824 der. | ACh | 20 / 0 | 8 | 1,36 | azúcar, amargo, agua |
+| 60755 | CB0824 izq. | ACh | 0 / 7 | 8 | 1,27 | azúcar, amargo |
+| 110371 | CB0419 | GABA | 4 / 0 | 37 | 1,23 | azúcar, amargo, agua |
+| 46467 | CB0493 der. | ACh | 11 / 321 | 12 | 1,19 | azúcar, amargo, agua, jo_ce |
+| 100113 | CB0493 izq. | ACh | 281 / 10 | 18 | 1,13 | azúcar, jo_ce |
+| 109376 | CB0855 izq. | ACh | 0 / 7 | 13 | 1,11 | azúcar, amargo |
+| 99123 | CB0038 | ACh | 0 / 2 | 21 | 1,08 | azúcar, amargo, agua |
+| 94000 | CB0855 der. | ACh | 4 / 0 | 14 | 1,06 | azúcar, amargo, agua |
+| 72797 | CB0896 izq. | glutamato | 0 / 3 | 8 | 1,03 | azúcar, amargo |
+
+Las 34 restantes quedan entre 0,82 y 0,97. Entre ellas hay neuronas con
+muchísimas sinapsis sobre MN9, como 38695 (570 sinapsis, 0,93), 111878 (457,
+0,83) y 65170 (CB0465, 393, 0,88), y neuronas muy rápidas, como 103737
+(CB0118, GABA, 41 Hz, 0,88). La tabla completa está en
+`presinapticas_mn9.csv`.
+
+## ¿Qué distingue a las que rompen?
+
+**1. El tipo celular, mejor que cualquier rasgo numérico.** Las parejas
+izquierda/derecha del mismo tipo coinciden casi siempre:
+
+| tipo | izquierda | derecha | |
+|---|---|---|---|
+| CB0553 (ACh) | 1,56 | 1,44 | rompen las dos |
+| CB0824 (ACh) | 1,27 | 1,36 | rompen las dos |
+| CB0855 (ACh) | 1,11 | 1,06 | rompen las dos |
+| CB0493 (ACh) | 1,13 | 1,19 | rompen las dos |
+| CB0896 (glutamato) | 1,03 | 0,93 | en el borde |
+| CB0573 (dopamina) | 0,89 | 0,88 | no rompe ninguna |
+| CB0055 (GABA) | 0,86 | 0,87 | no rompe ninguna |
+| CB0465 (GABA) | 0,88 | 0,83 | no rompe ninguna |
+| CB0473 (ACh) | 0,85 | 0,89 | no rompe ninguna |
+
+Coinciden 8 de 9 parejas, y la que no coincide está en el umbral. El efecto
+de reemplazar una neurona es una propiedad de su tipo celular, no un
+accidente de esa neurona concreta. Que las dos copias se comporten igual es
+además una prueba de reproducibilidad: son simulaciones distintas, cada una
+con su propia neurona.
+
+**2. El signo, como tendencia.**
+
+| neurotransmisor | rompen / total |
+|---|---|
+| acetilcolina (excitadora) | **11 / 19** (58 %) |
+| GABA (inhibidora) | 2 / 15 (13 %) |
+| glutamato (inhibidor en este modelo) | 1 / 6 |
+| dopamina | 0 / 2 |
+| sin anotar | 1 / 7 |
+
+La mejor regla de un solo rasgo es "sinapsis sobre MN9 con signo ≥ 2", es
+decir, excitadora con al menos 2 sinapsis sobre MN9. Acierta en el 78 % de
+los casos (`rasgos_rompen.csv`). Pero las dos que más rompen contradicen el
+signo: la 21319, inhibidora, es la peor de todas, y la CB0393 es excitadora
+con solo 2 sinapsis.
+
+**3. Las sinapsis sobre MN9 importan poco.** La correlación de rangos con la
+distancia es 0,27. Las tres neuronas con más de 400 sinapsis sobre MN9 se
+reparten así: una rompe (CB0553 izquierda, 1,56) y dos no (0,93 y 0,83). Las
+dos que más rompen tienen menos de 10. Tampoco importa la tasa sola
+(correlación de 0,12) ni el R² del ajuste: todas están entre 0,87 y 1,00.
+
+**4. Lo que más correlaciona es la salida total de la neurona** (sinapsis de
+salida a todo el cerebro), con una correlación de rangos de 0,50. Eso sugiere
+que el daño no llega solo por la sinapsis directa sobre MN9, sino por toda la
+red que la neurona alimenta. La CB0393, por ejemplo, rompe también las dos
+pruebas de JO, que no leen MN9.
+
+**Conclusión:** ser presináptica de MN9 es casi una condición necesaria para
+el quiebre temprano en gusto, pero no suficiente: solo rompen 15 de 49.
+Quiénes rompen lo decide el tipo celular. Las excitadoras de los tipos
+CB0553, CB0824, CB0855 y CB0493 rompen siempre; las inhibidoras de
+CB0055, CB0465 o CB0573 casi nunca. Ningún rasgo simple (sinapsis, tasa,
+signo) lo predice bien por sí solo.
+
+## Verificación de la semilla 1
+
+Predicción: la crítica es la presináptica de la posición 25, la 60755
+(CB0824 izquierda, ACh, 7 sinapsis sobre MN9 contralateral, 8 Hz en gusto).
+
+| | distancia_ref | z azúcar | z amargo | z agua | z jo_ce | z jo_todas |
+|---|---|---|---|---|---|---|
+| 21 primeras | 1,03 | 0,94 | 0,93 | 0,85 | 1,03 | 0,89 |
+| 24 primeras | 1,05 | 0,84 | 0,92 | 1,08 | 0,97 | 0,92 |
+| **25 primeras** | **1,31** | **1,41** | **1,30** | 0,92 | 1,05 | 0,90 |
+| 41 primeras | 1,88 | 1,54 | 1,52 | 1,41 | 1,44 | 1,60 |
+| 41 primeras sin la 25 | 1,67 | 0,99 | 1,16 | 1,40 | 1,47 | 1,57 |
+| la 25 sola | 1,35 | 1,49 | 1,68 | 1,00 | 0,94 | 0,81 |
+
+**Confirmada en lo esencial, con un matiz:**
+
+- La 60755 produce el mayor salto (1,05 → 1,31), rompe sola (1,35) y rompe
+  exactamente las pruebas de gusto. Sin ella, azúcar vuelve a la línea base
+  (1,54 → 0,99) y amargo baja de 1,52 a 1,16. Es la crítica del gusto en la
+  semilla 1, y es del tipo CB0824, que también rompe en su versión derecha.
+- Pero en modo completo la semilla 1 ya está apenas sobre el umbral con 21
+  neuronas (1,03; sin ninguna prueba claramente rota). En las semillas 0 y 2
+  no pasaba esto.
+- Entre la 26 y la 41, otras neuronas rompen las pruebas de JO (z ≈ 1,5),
+  que no dependen de MN9. Por eso, al quitar la 25 de las 41, el gusto se
+  arregla pero la distancia total no vuelve a la línea base. En esta semilla,
+  JO tiene su propia neurona crítica cerca, fuera del conjunto de MN9.
+
+## (d) con 3 semillas (orden aleatorio, modo rápido)
+
+Mediana de distancia_ref de las 3 semillas:
+
+| | 1 % | 2 % | 5 % | 10 % | 20 % | 35 % | 50 % | 75 % | 100 % |
+|---|---|---|---|---|---|---|---|---|---|
+| (c) tasa_filtrada_tope | 0,95 | 1,10 | 1,29 | 1,84 | 3,09 | 3,28 | 3,50 | 4,45 | **5,07** |
+| (d) tasa_regular | 0,92 | **0,96** | **1,10** | **1,46** | **2,27** | **2,92** | **3,31** | **3,93** | 5,37 |
+
+Punto de Teseo (número de neuronas):
+
+| semilla | 0 | 1 | 2 | mediana |
+|---|---|---|---|---|
+| (c) | 7,9 | 27,8 | 15,4 | 15 |
+| (d) | 7,3 | 34,8 | 35,5 | **35** |
+
+Con 3 semillas se confirma lo que insinuaba la Fase 2b. **(d) es mejor que
+(c) en todo el régimen intermedio**: retrasa el cruce de 15 a 35 neuronas
+(mediana) y queda por debajo entre el 2 % y el 75 %, en las tres semillas a
+partir del 5 %. Solo pierde al 100 % (5,4 frente a 5,1). La regla de decisión
+fijada antes del barrido, que miraba solo el 100 % y el 2 % de hubs, eligió
+(c). Visto el barrido, la elección habría sido (d) si la regla hubiera mirado
+el punto de Teseo. Se deja la decisión como estaba, pero queda anotado. En la
+semilla 0 las dos cruzan igual porque la neurona crítica (CB4058) es la misma.
+Las figuras del barrido se regeneraron con (d) en 3 semillas.
