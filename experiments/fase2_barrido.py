@@ -13,7 +13,7 @@ Diseño
   semillas    0, 1, 2 (semilla del orden y de la simulación)
   niveles     nivel de tasa elegido en la Fase 2c (results/fase2/decision_tasa.json),
               binaria, congelada, silenciada
-  extra       la otra variante de tasa, solo en orden aleatorio, semilla 0
+  extra       la otra variante de tasa, solo en orden aleatorio, semillas SEMILLAS_EXTRA
   fracciones  0,2 · 0,5 · 1 · 2 · 5 · 10 · 20 · 35 · 50 · 75 · 100 % de las activas
               (100 % es la misma mosca para todos los órdenes: se corre una vez por semilla)
   modo        rápido (10 ensayos × 0,5 s) para todo, más una verificación en modo
@@ -49,6 +49,7 @@ ORDENES = ("aleatorio", "hubs_primero", "hubs_al_final", "por_region")
 SEMILLAS = (0, 1, 2)
 FRACCIONES = (0.002, 0.005, 0.01, 0.02, 0.05, 0.10, 0.20, 0.35, 0.50, 0.75, 1.0)
 NIVELES_FIJOS = ("binaria", "congelada", "silenciada")
+SEMILLAS_EXTRA = (0, 1, 2)  # (d): al principio solo la 0; las 1 y 2 se agregaron en la Fase 2d
 FRAC_VERIFICACION = 0.05
 UMBRAL = 1.0
 
@@ -93,8 +94,9 @@ def configuraciones(m: ModelosReemplazo):
             for tipo in ORDENES:
                 for f in FRACCIONES:
                     agregar(nivel, tipo, s, f)
-    for f in FRACCIONES:
-        agregar(extra, "aleatorio", 0, f)
+    for s in SEMILLAS_EXTRA:
+        for f in FRACCIONES:
+            agregar(extra, "aleatorio", s, f)
     for nivel in niveles:
         for f in FRACCIONES:
             if f <= FRAC_VERIFICACION:
@@ -256,7 +258,7 @@ def figuras(df, base, principal, extra):
                 ax.fill_between(xs(g.min().index), g.min(), g.max(), color=colores[nivel], alpha=0.16, lw=0)
                 ax.plot(xs(g.mean().index), g.mean(), color=colores[nivel], lw=2 if nivel != extra else 1.4,
                         ls="-" if nivel != extra else ":", marker="o", ms=3.5,
-                        label=nivel if nivel != extra else f"{nivel} (extra, 1 semilla)")
+                        label=nivel if nivel != extra else f"{nivel} (extra, {len(SEMILLAS_EXTRA)} semillas)")
             ax.set_title(f"orden {tipo.replace('_', ' ')}", loc="left", fontsize=11, color=tinta)
             ax.set_xticks(ticks, etiquetas)
         for ax in axs[1]:
