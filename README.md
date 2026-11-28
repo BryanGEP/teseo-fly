@@ -35,8 +35,9 @@ activación y silenciamiento del paper.
 | 0 | Base del repo y reproducción de un resultado del paper (azúcar → MN9) | ✅ hecho |
 | 1A | Acelerar la simulación (C++ compilado en WSL, ~17× más rápido) | ✅ hecho |
 | 1B | Batería de comportamientos, "huella" de la mosca y métricas de identidad | ✅ hecho |
-| 2 | Reemplazos graduales: 4 niveles de neurona simplificada, órdenes y barrido piloto | ✅ piloto hecho |
-| 2b | Barrido completo (más fino bajo el 1 %, 4 órdenes, 3 semillas) | pendiente |
+| 2 | Reemplazos graduales: 4 niveles de neurona simplificada, órdenes y barrido piloto | ✅ hecho |
+| 2b | Arreglo del nivel "tasa": tope, entrada filtrada y disparo regular | ✅ hecho |
+| 2c | Barrido completo sobre las 1 068 activas (4 órdenes, 3 semillas): punto de Teseo en 6–44 neuronas | ✅ hecho |
 
 Bitácoras: [`notes/fase0.md`](notes/fase0.md), [`notes/fase1_velocidad.md`](notes/fase1_velocidad.md),
 [`notes/fase1.md`](notes/fase1.md), [`notes/fase2.md`](notes/fase2.md).
