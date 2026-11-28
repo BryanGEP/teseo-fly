@@ -623,3 +623,118 @@ nodos y en cómo sus errores se propagan.
 
 Pendiente posible: aislar las neuronas críticas (reemplazo de una en una de
 las neuronas 6–11 de la semilla 0, en modo completo; ~30 min).
+
+---
+
+# Fase 2d — La neurona crítica
+
+Script: `experiments/fase2_critica.py`. Resultados en `results/fase2/critica/`
+(`pasos.csv`, `solas.csv`, `sin_critica.csv`, `perfiles.csv` y
+`resumen.json`). Todo en modo completo, con el mismo motor de CPU (Brian2
+cpp_standalone) y las mismas semillas de simulación que el barrido, con el
+nivel (c) `tasa_filtrada_tope` y el orden aleatorio. Fueron 30 moscas nuevas
+en ~2,1 h.
+
+## Diseño
+
+1. **Horquilla:** primer par de prefijos del orden (a, b] con
+   distancia_ref(a) ≤ 1 < distancia_ref(b). En la semilla 0 es (5, 11], ya
+   medido en el barrido. En la semilla 2 se midió en modo completo y salió
+   (11, 21].
+2. **De una en una:** las a+1, …, b−1 primeras del orden reemplazadas.
+3. **Cada sospechosa sola**, sin las demás. En la semilla 0 se probaron las 6
+   de la horquilla; en la semilla 2, las que dieron un salto ≥ 0,15 o
+   disparan a ≥ 10 Hz.
+4. **Quitar la crítica:** las b primeras reemplazadas, menos la del mayor
+   salto.
+
+## Resultados
+
+distancia_ref (línea base de pares en modo completo: ≤ 0,97):
+
+| semilla 0 | k = 5 | 6 | 7 | 8 | 9 | 10 | **11** |
+|---|---|---|---|---|---|---|---|
+| prefijo de k | 0,88 | 0,86 | 0,89 | 0,88 | 0,90 | 0,88 | **1,48** |
+| neurona k sola | | 0,85 | 0,86 | 0,84 | 0,87 | 0,85 | **1,39** |
+
+Las 11 primeras sin la neurona 11: **0,88**.
+
+| semilla 2 | k = 11 | 12 | 13 | 14 | 15 | 16 | **17** | 18 | 19 | 20 | 21 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| prefijo de k | 0,91 | 0,94 | 0,96 | 0,98 | 0,93 | 0,94 | **1,50** | 1,44 | 1,39 | 1,57 | 1,44 |
+| neurona k sola | | 0,88 | | | | 0,89 | **1,49** | | | 0,88 | |
+
+Las 21 primeras sin la neurona 17: **1,00**, en el borde. Queda un efecto
+residual pequeño de la neurona 20 (+0,18 en el prefijo, sobre todo en agua),
+que sola no hace nada.
+
+**En cada semilla hay una sola neurona que, por sí sola, saca a la mosca de
+la línea base.** Su efecto es todo el salto: sola da casi la misma distancia
+que el prefijo completo, y sin ella el prefijo vuelve a la línea base. Las
+demás de la horquilla, sumadas, no hacen nada. **Es una neurona distinta en
+cada semilla**, pero las dos tienen el mismo papel.
+
+## Las dos neuronas críticas
+
+| | semilla 0 | semilla 2 |
+|---|---|---|
+| índice / FlyWire ID | 122180 / 720575940643867296 | 4346 / 720575940607272649 |
+| tipo celular | CB4058 | CB0553 |
+| clase / flujo | central, intrínseca | central, intrínseca |
+| lado | centro | derecho |
+| hemilinaje | primario putativo | primario putativo |
+| neurotransmisor | GABA (inhibidora) | acetilcolina (excitadora) |
+| tasa media / máxima | 14,5 / 66 Hz | 12,3 / 69 Hz |
+| tasa en azúcar / amargo / agua / JO | 32,7 / 33,0 / 0,8 / 0 Hz | 32,2 / 20,3 / 4,1 / 0 Hz |
+| R² del ajuste ReLU con tope | 0,986 | 0,998 |
+| presinápticas (sinapsis) | 304 (7 425) | 260 (3 895) |
+| postsinápticas (sinapsis) | 298 (5 944) | 270 (3 995) |
+| sinapsis sobre MN9 / MN9 contralateral | 10 / 15 (inhibidoras) | 3 / **472** (excitadoras) |
+| saltos desde el estímulo de azúcar → hasta MN9 | 2 → 1 | 2 → 1 |
+| entradas principales | CB0771, CB0910, CB0724 | CB0824, DNge146, CB0856 |
+| salidas principales | CB0700, CB0910 | MN9 contralateral (472), CB0493, CB0855 |
+| **prueba que rompe** (z sola) | **azúcar 1,43 y amargo 1,37**; agua 0,91; JO ~0,84 | **azúcar 1,61, agua 1,51, amargo 1,37**; JO ~0,81 |
+
+Las dos son **presinápticas directas de MN9**, la lectura de las tres
+pruebas de gusto, y disparan fuerte en esas pruebas. Ninguna toca la
+audición (JO): las pruebas jo_ce y jo_todas quedan en la línea base.
+
+**Disparar rápido no basta.** Otras sospechosas de 14–18 Hz no hacen nada
+solas. Son AMMC028 (124140, 17,6 Hz), SAD077 (51457, 14,2 Hz) y CB3320
+(76575, 14,8 Hz), todas de la vía auditiva y a uno o dos saltos de sus
+lecturas. Ser una buena copia tampoco basta: las dos críticas tienen un
+ajuste casi perfecto (R² 0,986 y 0,998). Es otra vez "copia local perfecta,
+red distinta", ahora con una sola neurona.
+
+## Una regla que predice el punto de Teseo
+
+De las 1 068 activas reemplazables, **49 son presinápticas directas de MN9 y
+disparan a más de 5 Hz en las pruebas de gusto**. La primera de esas 49 en
+cada orden aleatorio cae en la posición:
+
+| semilla | primera presináptica de MN9 activa | cruce medido |
+|---|---|---|
+| 0 | 11 (CB4058) | entre 5 y 11, crítica = 11 ✅ |
+| 1 | 25 | entre 21 y 53 (modo rápido, ~28) ✅ |
+| 2 | 17 (CB0553) | entre 11 y 21, crítica = 17 ✅ |
+
+La regla predice el cruce en las tres semillas. La de la semilla 1 es una
+predicción no verificada neurona a neurona. Con 49 de 1 068 (4,6 %), lo
+esperable al azar es tocar la primera hacia la posición ~22. Eso explica que
+el punto de Teseo del orden aleatorio caiga entre 6 y 44 neuronas y varíe
+tanto entre semillas.
+
+**Matiz importante:** "crítica" es relativo a la batería. Tres de sus cinco
+pruebas leen MN9, así que las neuronas cercanas a MN9 pesan mucho en la
+distancia. Con una batería con más pruebas visuales o motoras, las críticas
+serían otras. No se probó si *todas* las 49 rompen solas; solo dos, y las dos
+lo hacen.
+
+## Interpretación
+
+El quiebre no es una acumulación de pequeños errores: es una sola pieza. La
+identidad de esta mosca, medida con esta batería, depende de un puñado de
+neuronas que hablan directamente con la neurona de salida. Si se reemplaza
+una de ellas, aun con una copia que explica el 99 % de su tasa, el error que
+queda llega a MN9 sin que nada lo amortigüe. Las neuronas más lejanas de la
+salida pueden equivocarse más sin que se note.
