@@ -459,7 +459,7 @@ perdidas (ya corregido en el motor).
 
 ---
 
-# Fase 2c — Barrido completo (en curso)
+# Fase 2c — Barrido completo
 
 Script: `experiments/fase2_barrido.py` (reanudable). Resultados en
 `results/fase2/barrido/`.
@@ -479,3 +479,147 @@ Script: `experiments/fase2_barrido.py` (reanudable). Resultados en
 mosca rápida y 297 s por mosca completa, ~**13,5 h**. La máquina está más lenta
 que en el piloto (65 s por mosca). Unos 10 s se deben al parámetro de tope,
 que Brian lee en cada paso, y el resto al estado actual de WSL.
+
+Corrida: 523 de 523 moscas, sin errores. Claude Code cortó el primer
+lanzamiento a las 33 moscas por falta de memoria en Windows (no por el
+barrido). Se relanzó a mano en una terminal de WSL y retomó donde iba;
+terminó el 28-nov-2026 a las 03:55. Moscas rápidas: ~77 s cada una, menos que
+lo estimado.
+
+Figuras: `results/fase2/barrido/distancia_ref_vs_activas.png`,
+`distancia_z_vs_activas.png` y `pruebas_vs_activas.png`. Datos:
+`barrido.csv` (una fila por mosca), `puntos_teseo.csv` (cruces por nivel,
+orden, semilla y modo) y `resumen.json`.
+
+## Resultados
+
+### distancia_ref (mediana de 3 semillas, modo rápido)
+
+| nivel · orden | 0,5 % | 1 % | 2 % | 5 % | 10 % | 20 % | 35 % | 50 % | 100 % |
+|---|---|---|---|---|---|---|---|---|---|
+| (c) tasa · aleatorio | 0,9 | 1,0 | 1,1 | 1,3 | 1,8 | 3,1 | 3,3 | 3,5 | 5,1 |
+| (c) tasa · hubs primero | 0,9 | 0,9 | 0,9 | 1,1 | 1,9 | 2,1 | 3,6 | 3,5 | 5,1 |
+| (c) tasa · hubs al final | 0,9 | 0,9 | 0,9 | 1,0 | 1,2 | 1,3 | 3,4 | 3,5 | 5,1 |
+| (c) tasa · por región | 0,9 | 0,9 | 0,9 | 1,5 | 1,7 | 3,0 | 3,3 | 3,3 | 5,1 |
+| binaria · aleatorio | 0,9 | 1,0 | 1,8 | 1,8 | 2,4 | 3,2 | 4,1 | 4,5 | 5,1 |
+| congelada · aleatorio | 0,9 | 1,1 | 3,1 | 3,7 | 6,5 | 9,6 | 12,6 | 11,9 | 14,0 |
+| silenciada · aleatorio | 0,9 | 1,4 | 3,1 | 3,0 | 5,2 | 8,9 | 11,6 | 12,2 | 17,9 |
+| (d) regular · aleatorio (1 semilla) | 0,85 | 1,2 | 1,2 | 2,4 | 2,6 | 2,6 | 2,9 | 3,3 | 5,3 |
+
+Línea base: 0,86 (mediana en modo rápido con 0 % reemplazado). Los demás
+órdenes de binaria, congelada y silenciada están en `barrido.csv` y en la
+figura.
+
+### Punto de Teseo (primer cruce de distancia_ref = 1)
+
+Mediana de las 3 semillas, en número de neuronas activas reemplazadas (de
+1 068). Los cruces se interpolan en escala logarítmica entre las fracciones
+medidas (por ejemplo, entre 5 y 11 neuronas), así que son aproximados.
+
+| | aleatorio | hubs primero | hubs al final | por región |
+|---|---|---|---|---|
+| (c) tasa_filtrada_tope | 15 | 32 | 44 | 24 |
+| binaria | 11 | 8 | 28 | 24 |
+| congelada | 7 | 7 | 25 | 22 |
+| silenciada | 6 | 7 | 23 | 18 |
+| (d) tasa_regular (1 semilla) | 7 | — | — | — |
+
+**El resultado principal: la mosca deja de ser "la misma" con entre 6 y 44
+neuronas reemplazadas, es decir, entre el 0,6 % y el 4 % de las activas (y
+menos del 0,04 % del cerebro).** Ningún nivel ni orden llega al 5 % dentro de
+la línea base. El reemplazo más fiel, (c), solo retrasa el cruce entre 1,5 y
+4 veces respecto a quitar la neurona.
+
+### ¿Abrupto o gradual?
+
+- **Mosca a mosca, abrupto.** En el orden aleatorio, las semillas difieren
+  enormemente entre el 1 % y el 5 %. Por ejemplo, con (c) la semilla 0 cruza
+  en ~8 neuronas, la 2 en ~15 y la 1 en ~28. En la semilla 0 la distancia
+  salta entre 5 y 11 neuronas (binaria 0,87 → 2,2; silenciada 0,90 → 5,5),
+  mientras que en las semillas 1 y 2 sigue cerca de 1. El salto lo causa la
+  entrada de neuronas concretas, no la cantidad. En la semilla 0, las
+  neuronas 6 a 11 del orden incluyen dos activas de 14–18 Hz (índices 124140
+  y 122180); no se aisló cuál es la crítica.
+- **En promedio, gradual.** Pasado el cruce, la mediana crece de forma
+  aproximadamente lineal en escala logarítmica, sin meseta: más reemplazo,
+  más distancia, hasta el 100 %.
+- **No monótono con hubs primero.** Con congelada y silenciada la distancia
+  llega a un pico al 35–50 % (27 con silenciada) y *baja* al 100 % (18).
+  Reemplazar más neuronas puede devolver parte del equilibrio entre
+  excitación e inhibición que se había roto.
+
+### Qué orden importa
+
+- **Hubs al final es el más benigno:** con (c), las 214 activas menos
+  conectadas (20 %) dejan la distancia en 1,3, y el gran salto llega al 35 %.
+  Las neuronas activas pero poco conectadas se pueden reemplazar con poco
+  costo.
+- **Por región:** las primeras 19 son visuales (óptica, proyección y
+  centrífuga visual), y no rompen nada porque la batería no tiene pruebas
+  visuales. El cruce llega en cuanto entran las sensoriales y ascendentes
+  (posiciones 20–51).
+- **Hubs primero:** para los niveles crudos es casi tan malo como el
+  aleatorio (7–8 neuronas). Para (c) es tolerable hasta ~30, porque los hubs
+  más conectados casi no disparan (las 6 primeras tienen 0–10 Hz) y la tasa
+  los copia bien.
+
+### Qué circuito se rompe primero
+
+Primera prueba con z > 1, contando todas las moscas de cada orden (niveles y
+semillas): **agua** 26 veces, azúcar 10, jo_todas 7, jo_ce 4 y amargo 2.
+
+- **Agua** es la más frágil en general, y con (c) es la que más se separa en
+  los órdenes aleatorio y por región.
+- **Con hubs primero se rompe antes la audición (JO).** jo_todas, y luego
+  jo_ce, se disparan desde el 1–5 %, mientras el gusto aguanta hasta el 20 %.
+  Los hubs más conectados están en la vía auditiva y mecanosensorial.
+- **Por región**, jo_ce se rompe al entrar las neuronas sensoriales.
+
+Advertencia: con un umbral de z > 1 por prueba en modo rápido, la "primera
+rota" es ruidosa. Sirve como tendencia, no mosca a mosca.
+
+### Niveles al 100 %
+
+| | distancia_ref | distancia_z | Pearson |
+|---|---|---|---|
+| (c) tasa_filtrada_tope | 5,1 | 2,4 | 0,94 |
+| (d) tasa_regular | 5,3 | 2,9 | 0,96 |
+| binaria | 5,1 | 4,0 | 0,86 |
+| congelada | 14,0 | 7,8 | 0,64 |
+| silenciada | 17,9 | 17,9 | 0,42 |
+
+Con distancia_ref, (c) y binaria empatan al 100 %. Con distancia_z y con
+Pearson, (c) es claramente mejor: binaria es más ruidosa entre ensayos, y la
+métrica normalizada se lo perdona menos que a (c). Entre el 5 % y el 50 %,
+(c) queda por debajo de binaria en todos los órdenes.
+
+**(d) frente a (c) (orden aleatorio, extra):** con la misma semilla, (d)
+cruza prácticamente igual que (c) (7,3 frente a 7,9 neuronas). Queda por
+encima de (c) entre el 1 % y el 10 %, y luego por *debajo* entre el 20 % y el
+75 % (2,6–3,9 frente a 3,1–4,5, medianas de (c)). Al 100 % las dos quedan en
+~5. Con una sola semilla no se puede separar del ruido de orden.
+
+### Verificación en modo completo (aleatorio, semilla 0, ≤ 5 %)
+
+El cruce coincide con el del modo rápido: 4–6 neuronas en completo frente a
+5–8 en rápido, para los cuatro niveles. Pero **las distancias por encima del
+umbral son ~1,5–2,5 veces mayores en modo completo** (por ejemplo, silenciada
+al 1 %: 11,2 frente a 5,5). Con más ensayos, la varianza de referencia se
+estima mejor y las diferencias resaltan más. Por eso el modo rápido sirve
+para localizar el punto de Teseo, pero subestima *cuánto* se aleja la mosca
+después.
+
+## Conclusión de la Fase 2
+
+El barco de Teseo de esta mosca se hunde muy pronto: reemplazar entre el
+0,6 % y el 4 % de las neuronas activas, aun con la mejor copia local
+disponible, basta para salir de la variabilidad normal de la mosca original.
+El cuánto depende mucho del cuál: unas pocas neuronas concretas (en la vía
+sensorial, auditiva o del agua) cargan con casi toda la identidad, mientras
+que cientos de neuronas activas pero poco conectadas toleran el reemplazo.
+Junto con "copia local perfecta, red distinta", esto sugiere que la identidad
+conductual no está repartida de forma pareja: está concentrada en unos pocos
+nodos y en cómo sus errores se propagan.
+
+Pendiente posible: aislar las neuronas críticas (reemplazo de una en una de
+las neuronas 6–11 de la semilla 0, en modo completo; ~30 min).
