@@ -1,0 +1,18 @@
+{
+  "semilla_0": {
+    "horquilla": [
+      5,
+      11
+    ],
+    "critica_indice": 122180,
+    "critica_flywire_id": 720575940643867296
+  },
+  "semilla_2": {
+    "horquilla": [
+      11,
+      21
+    ],
+    "critica_indice": 4346,
+    "critica_flywire_id": 720575940607272649
+  }
+}
