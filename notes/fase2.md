@@ -315,7 +315,7 @@ misma semilla que el registro original) muestra el problema: las neuronas
 activas disparan en promedio **4,4 veces** más que en la original, y su
 R² dentro de la red (tasas por condición, frente a la original) tiene una
 mediana de 0,14. Es un desbocamiento colectivo. Cada unidad está bien
-ajustada (R² del ajuste 0,98), pero el sesgo de Jensen (la ReLU sobre una
+ajustada (R² del ajuste 0,98); la explicación probable, no probada, es que el sesgo de Jensen (la ReLU sobre una
 entrada que fluctúa da más tasa que la ReLU de la media) se realimenta en los
 lazos recurrentes, y al ser Poisson además vuelve la salida muy variable.
 
@@ -430,7 +430,12 @@ La regla la descarta solo por el punto de 100 %. Si se quiere cambiar, basta
 con editar `decision_tasa.json`: el barrido corre primero los niveles fijos,
 así que el cambio no desperdicia simulaciones ya hechas.
 
-## Resultado en sí mismo: "copia local perfecta, red distinta"
+## Observación: "copia local perfecta, red distinta"
+
+> **Corrección posterior:** esta sección presentaba la idea como resultado y
+> daba la realimentación como causa. Es una observación; el mecanismo es una
+> hipótesis no probada. Ver la sección "Figura: R² aislado frente a R²
+> dentro de la red", que agrega el techo de ruido.
 
 Cada neurona de reemplazo, mirada aislada, es una copia casi perfecta de la
 original: el ajuste estático explica el 98–99 % de la variación de su tasa
@@ -442,16 +447,15 @@ la original) cae a 0,14 con el modelo ingenuo y no pasa de 0,80 con el mejor.
 La mosca resultante está a 5–17 desviaciones típicas de la original.
 
 La brecha entre "cada pieza es fiel" y "el conjunto es fiel" no la cierra un
-mejor ajuste por neurona, porque el ajuste ya es casi perfecto. Viene de lo
-que el ajuste por medias no captura: las fluctuaciones de la entrada (sesgo de
-Jensen), la regularidad del disparo (CV 1 frente a 0,44) y, sobre todo, que
-los pequeños errores de cada pieza **se realimentan** en los lazos
-recurrentes. Cada mejora local que redujo esa realimentación (tope, filtro,
-disparo regular) subió el R² en la red de 0,14 a 0,80, sin cambiar el R²
-aislado. Para el barco de Teseo, esto dice que la identidad no se conserva
-pieza a pieza: una tabla puede ser idéntica a la que reemplaza y el barco
-igual navegar distinto, porque lo que importa es cómo las piezas se corrigen
-o se amplifican entre sí.
+mejor ajuste por neurona, porque el ajuste ya es casi perfecto. Candidatos
+para explicarla, sin separar entre ellos: lo que el ajuste por medias no
+captura (las fluctuaciones de la entrada, o sesgo de Jensen; la regularidad
+del disparo, CV 1 frente a 0,44) y que los pequeños errores de cada pieza
+podrían **realimentarse** en los lazos recurrentes. Cada mejora local (tope,
+filtro, disparo regular) subió el R² en la red de 0,14 a 0,80 sin cambiar el
+R² aislado, lo que es compatible con la realimentación pero no la demuestra.
+La metáfora del barco (una tabla idéntica a la que reemplaza y el barco
+navegando distinto) describe lo observado, no por qué ocurre.
 
 Tiempos: comparación de (a)–(c) 33 min; CV de la original 5 min; (c) con CV
 y (d) 22 min; más ~25 min de una corrida que falló por las referencias
@@ -617,9 +621,9 @@ disponible, basta para salir de la variabilidad normal de la mosca original.
 El cuánto depende mucho del cuál: unas pocas neuronas concretas (en la vía
 sensorial, auditiva o del agua) cargan con casi toda la identidad, mientras
 que cientos de neuronas activas pero poco conectadas toleran el reemplazo.
-Junto con "copia local perfecta, red distinta", esto sugiere que la identidad
-conductual no está repartida de forma pareja: está concentrada en unos pocos
-nodos y en cómo sus errores se propagan.
+Esto sugiere que la identidad conductual, medida con esta batería, no está
+repartida de forma pareja: está concentrada en unos pocos nodos. Que el daño
+llegue por cómo se propagan sus errores es una hipótesis, no un resultado.
 
 Pendiente posible: aislar las neuronas críticas (reemplazo de una en una de
 las neuronas 6–11 de la semilla 0, en modo completo; ~30 min).
@@ -703,8 +707,8 @@ audición (JO): las pruebas jo_ce y jo_todas quedan en la línea base.
 solas. Son AMMC028 (124140, 17,6 Hz), SAD077 (51457, 14,2 Hz) y CB3320
 (76575, 14,8 Hz), todas de la vía auditiva y a uno o dos saltos de sus
 lecturas. Ser una buena copia tampoco basta: las dos críticas tienen un
-ajuste casi perfecto (R² 0,986 y 0,998). Es otra vez "copia local perfecta,
-red distinta", ahora con una sola neurona.
+ajuste casi perfecto (R² 0,986 y 0,998): una copia aislada fiel no
+garantiza que la mosca no cambie, ni siquiera con una sola neurona.
 
 ## Una regla que predice el punto de Teseo
 
@@ -932,24 +936,32 @@ Sobre la diagonal, la neurona es peor en la red que aislada. Hay un panel para
 | neuronas con R² en la red < 0 | 199 | 238 |
 
 1. **Casi todas quedan sobre la diagonal.** Cada neurona sigue peor a su
-   original dentro de la red reemplazada que con su entrada original. En eso
-   la figura apoya "copia local perfecta, red distinta".
-2. **Pero la brecha depende sobre todo de la tasa de disparo.** La
+   original dentro de la red reemplazada que con su entrada original.
+2. **La brecha depende mucho de la tasa de disparo, pero no es ruido.** La
    correlación de rangos entre la tasa media y el R² en la red es de 0,81 con
-   (c) y 0,82 con (d):
+   (c) y 0,82 con (d). El techo de ruido (abajo) es la original corrida con
+   otras 2 semillas frente al mismo registro de referencia:
 
-   | tasa media | n | R² aislado | R² en la red (c) | R² en la red (d) |
-   |---|---|---|---|---|
-   | < 1 Hz | 535 | 0,92 | 0,25 | 0,17 |
-   | 1–5 Hz | 281 | 0,99 | 0,84 | 0,91 |
-   | > 5 Hz | 252 | 0,995 | 0,95 | 0,96 |
+   | tasa media | n | R² aislado | techo de ruido | R² en la red (c) | R² en la red (d) | error de (c) sobre el ruido | neuronas de (c) por encima del ruido |
+   |---|---|---|---|---|---|---|---|
+   | < 1 Hz | 535 | 0,92 | 0,93 | 0,25 | 0,17 | 91 % | 80 % |
+   | 1–5 Hz | 281 | 0,99 | 0,998 | 0,84 | 0,91 | 99 % | 100 % |
+   | > 5 Hz | 252 | 0,995 | 1,000 | 0,95 | 0,96 | 99 % | 100 % |
+   | todas | 1 068 | 0,99 | 0,995 | 0,71 | 0,80 | 98 % | 90 % |
 
-   La mitad de las activas dispara a menos de 1 Hz. En 20 ensayos de 1 s eso
-   son pocos spikes por condición, y su R² en la red está dominado por el
-   ruido de conteo. Las neuronas bien medidas, de más de 5 Hz, siguen siendo
-   buenas copias aun con todo el cerebro reemplazado: el R² baja de 0,995 a
-   0,95. **El "R² mediano en la red de 0,71–0,80" de la Fase 2b exagera la
-   caída**, porque lo arrastran las neuronas casi silenciosas.
+   "Error sobre el ruido" es 1 − (error mediano del techo / error mediano en
+   la red). "Por encima del ruido" cuenta las neuronas cuyo error en la red
+   supera el de las dos corridas originales. Con (d) las cifras son casi
+   iguales: 98 % del error y 93 % de las neuronas.
+
+   En una versión anterior de esta sección supuse que el R² bajo de las
+   neuronas lentas era sobre todo ruido de conteo. **El techo de ruido lo
+   descarta:** la original contra sí misma da 0,93 en las neuronas de menos
+   de 1 Hz, frente a 0,25 con (c). Así que la caída de 0,99 a 0,71–0,80 de
+   la Fase 2b es real, y el 98 % del error queda por encima del ruido. Lo que
+   sí depende de la tasa es el tamaño del daño: las neuronas lentas se
+   desvían mucho, y las de más de 5 Hz siguen siendo buenas copias aun con
+   todo reemplazado (0,95), aunque también por encima del ruido.
 3. **Las neuronas críticas no se distinguen en esta figura.** Las 15 que
    rompen solas tienen el mismo R² aislado (0,991) y casi el mismo R² en la
    red (0,83 con (c)) que las 34 que no rompen (0,82). La correlación de
@@ -961,14 +973,12 @@ Sobre la diagonal, la neurona es peor en la red que aislada. Hay un panel para
 
 ## Qué no muestra
 
-- **No separa el error del ruido.** Falta un techo de ruido: el R² de la
-  original contra otra corrida de la original con otra semilla. Con eso se
-  sabría cuánto del error en la red de las neuronas lentas es solo conteo. El
-  registro original que hay se hizo con una sola semilla (`registro_s0.npz`
-  y `registros/original.npz` son el mismo). **Costo: 1 registro en modo
-  completo, unos 5 min de CPU**, o algo menos en GPU si se valida el motor.
-  Sería útil también un segundo registro de (c) al 100 % con otra semilla,
-  con el mismo costo.
+- **El techo de ruido es solo de la original.** Se corrió después
+  (`experiments/fase2_techo_ruido.py`, 2 registros de 5 min,
+  `registros/original_s20.npz` y `original_s21.npz`; tercer panel de la
+  figura y `results/fase2/r2_por_tasa.csv`). No hay un segundo registro de
+  (c) al 100 % con otra semilla, así que no se sabe cuánto varía la mosca
+  reemplazada entre semillas. Costaría otros 5 min.
 - **No dice nada de las neuronas reemplazadas de a una.** Las críticas se
   probaron solas, pero de esas corridas solo se guardaron las salidas, no la
   tasa de cada neurona. La figura usa el registro al 100 %, otra situación.
@@ -980,12 +990,87 @@ Sobre la diagonal, la neurona es peor en la red que aislada. Hay un panel para
 
 ## Cómo cambia la lectura de "copia local perfecta, red distinta"
 
-El resultado de fondo se mantiene. Cada copia es casi perfecta aislada, y aun
-así la mosca con todo reemplazado queda a 5 desviaciones típicas de la
-original. Pero la figura obliga a matizar el mecanismo. Para las neuronas que
-disparan de verdad, la red no destruye la fidelidad de cada pieza: el R² baja
-de 0,995 a 0,95. La distancia grande no viene de que cada neurona se vuelva
-irreconocible, sino de errores *moderados* por neurona que se acumulan en las
-lecturas. Y el quiebre temprano (Fase 2d) no lo deciden las peores copias,
-sino unas pocas neuronas cercanas a la salida, de ciertos tipos celulares,
-que son copias tan buenas como las demás.
+"Copia local perfecta, red distinta" es una observación, no una conclusión
+ni un mecanismo demostrado. Lo que sí está medido: cada copia es casi
+perfecta aislada (R² 0,99), y dentro de la red reemplazada cada neurona se
+aleja de su original bastante más de lo que explica el ruido (98 % del error
+por encima del techo). La mosca con todo reemplazado queda a 5 desviaciones
+típicas de la original.
+
+Lo que no está demostrado:
+- **Que el error venga de que la red amplifica errores pequeños.** Es una
+  hipótesis compatible con los datos, pero ninguna prueba aquí separa
+  amplificación de, por ejemplo, un error sistemático que el ajuste por
+  medias no ve.
+- **Que la fidelidad por neurona explique el quiebre.** El quiebre temprano
+  (Fase 2d) no lo deciden las peores copias, sino unas pocas neuronas
+  cercanas a la salida, de ciertos tipos celulares, que son copias tan
+  buenas como las demás.
+- **El daño se concentra en las neuronas lentas.** Las de más de 5 Hz siguen
+  en 0,95 dentro de la red; no está claro si las lentas importan para la
+  conducta.
+
+---
+
+# EXPLORATORIO: ¿el sesgo de la copia predice qué presináptica de MN9 rompe?
+
+Script: `experiments/fase2_mn9_sesgo.py`. Datos:
+`results/fase2/critica/sesgo_mn9.csv`, `sesgo_mn9_predictores.csv` y
+`sesgo_mn9.json`. Solo datos guardados, sin simular.
+
+**Es exploratorio:** son 49 neuronas, se probaron 10 predictores contra uno
+de referencia, y no se corrigió por comparaciones múltiples. Nada de esto
+debe leerse como confirmado.
+
+**Qué sesgo hay guardado.** El sesgo con signo de la unidad estocástica
+funcionando aislada **no está guardado**: para medirlo habría que correr cada
+copia sola con la entrada original. Usé dos aproximaciones:
+- **sesgo del ajuste:** media sobre las 32 condiciones de (predicción del
+  ajuste con la entrada original − tasa original), en Hz. Es el sesgo de la
+  función estática, no de la unidad que dispara.
+- **sesgo en la red:** media de (tasa con (c) al 100 % − tasa original). Mide
+  la neurona dentro de la red reemplazada, no aislada.
+
+El sesgo del ajuste es diminuto: mediana +0,11 Hz (p10–p90 de −0,21 a
++0,27 Hz), un 1,8 % de la tasa en mediana. El sesgo en la red es mayor:
+mediana +0,38 Hz (p10–p90 de −0,48 a +1,28 Hz).
+
+**Resultado** (correlación de rangos con la distancia_ref de la neurona
+reemplazada sola; IC del 95 % por bootstrap de neuronas, 10 000 remuestreos;
+la diferencia es pareada contra la salida total):
+
+| predictor | rho | IC 95 % | diferencia con salida total | IC 95 % de la diferencia |
+|---|---|---|---|---|
+| salida total (referencia) | 0,50 | 0,24 a 0,70 | — | — |
+| \|sesgo en la red\| × peso sobre MN9 | 0,44 | 0,14 a 0,69 | −0,06 | −0,44 a 0,31 |
+| sesgo del ajuste × peso sobre MN9 | 0,43 | 0,13 a 0,66 | −0,08 | −0,47 a 0,30 |
+| sesgo en la red × peso sobre MN9 | 0,41 | 0,12 a 0,65 | −0,09 | −0,45 a 0,26 |
+| \|sesgo del ajuste\| × peso sobre MN9 | 0,40 | 0,10 a 0,65 | −0,10 | −0,49 a 0,28 |
+| \|sesgo en la red\| × salida total | 0,29 | −0,01 a 0,56 | −0,21 | −0,52 a 0,11 |
+| sesgo en la red × salida total | 0,24 | −0,08 a 0,51 | −0,27 | −0,58 a 0,05 |
+| \|sesgo del ajuste\| × salida total | 0,22 | −0,08 a 0,49 | −0,28 | −0,61 a 0,05 |
+| sesgo en la red, solo | 0,20 | −0,11 a 0,48 | −0,31 | −0,62 a 0,02 |
+| sesgo del ajuste × salida total | 0,19 | −0,12 a 0,48 | −0,31 | −0,66 a 0,05 |
+| sesgo del ajuste, solo | 0,07 | −0,23 a 0,37 | −0,43 | −0,80 a −0,03 |
+
+El peso sobre MN9 es con signo: signo del neurotransmisor × sinapsis sobre
+MN9 (ipsi + contra).
+
+**Lectura:**
+- **Ningún predictor con sesgo supera a la salida total.** Todas las
+  diferencias son negativas, aunque sus intervalos son anchos e incluyen el
+  cero salvo una (el sesgo del ajuste solo, que es claramente peor).
+- **Multiplicar por el sesgo no agrega nada.** Los productos con el peso
+  sobre MN9 (rho 0,40–0,44) valen lo mismo que el peso con signo solo
+  (rho 0,41). Los productos con la salida total *empeoran* a la salida
+  total sola (de 0,50 a 0,19–0,29): el sesgo mete ruido.
+- **Con 49 neuronas no se puede distinguir entre predictores** con rho de
+  0,4 a 0,5: los intervalos de las diferencias van de −0,45 a +0,30. Para
+  separarlos harían falta muchas más neuronas probadas solas.
+
+La pregunta de fondo (¿rompe más la copia que se equivoca más, en la
+dirección que importa?) queda sin respuesta, porque el sesgo relevante, el
+de la unidad estocástica aislada, no está medido. Medirlo no requiere
+simular la mosca entera: basta con correr cada una de las 49 copias sola,
+alimentada con la entrada original registrada, lo que sería barato (minutos),
+pero exige un script nuevo.
