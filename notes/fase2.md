@@ -895,3 +895,97 @@ fijada antes del barrido, que miraba solo el 100 % y el 2 % de hubs, eligió
 el punto de Teseo. Se deja la decisión como estaba, pero queda anotado. En la
 semilla 0 las dos cruzan igual porque la neurona crítica (CB4058) es la misma.
 Las figuras del barrido se regeneraron con (d) en 3 semillas.
+
+---
+
+# Figura: R² aislado frente a R² dentro de la red
+
+Figura: `results/fase2/r2_aislado_vs_red.png`. Datos por neurona:
+`results/fase2/r2_aislado_vs_red.csv`. Script: `experiments/fase2_r2_figura.py`.
+Solo usa datos ya guardados; no se corrió ninguna simulación.
+
+**Qué se compara.** Hay un punto por cada una de las 1 068 neuronas activas.
+
+- **Eje x, error aislado** (1 − R²): el R² del ajuste estático (ReLU con tope)
+  de la tasa de la neurona frente a su entrada, en la mosca original. Mide qué
+  tan bien la copia reproduce a la neurona si recibe exactamente la entrada
+  que recibía en la red intacta.
+- **Eje y, error en la red** (1 − R²): sus tasas en las 32 condiciones con el
+  100 % de las neuronas reemplazadas, frente a las de la original. Sale del
+  mismo registro en modo completo que se usó en la Fase 2b.
+
+Los dos ejes son logarítmicos para separar la zona de copias casi perfectas.
+Sobre la diagonal, la neurona es peor en la red que aislada. Hay un panel para
+(c) y otro para (d). Se marcan:
+
+- las 49 presinápticas de MN9 (en azul las 34 que no rompen solas, en naranja
+  las 15 que sí);
+- las críticas de las semillas 0, 1 y 2 (CB4058, CB0824 y CB0553).
+
+## Qué muestra
+
+| | (c) | (d) |
+|---|---|---|
+| R² mediano aislado | 0,99 | 0,99 |
+| R² mediano en la red (100 %) | 0,71 | 0,80 |
+| neuronas peores en la red que aisladas | 95 % | 96 % |
+| neuronas con R² en la red < 0 | 199 | 238 |
+
+1. **Casi todas quedan sobre la diagonal.** Cada neurona sigue peor a su
+   original dentro de la red reemplazada que con su entrada original. En eso
+   la figura apoya "copia local perfecta, red distinta".
+2. **Pero la brecha depende sobre todo de la tasa de disparo.** La
+   correlación de rangos entre la tasa media y el R² en la red es de 0,81 con
+   (c) y 0,82 con (d):
+
+   | tasa media | n | R² aislado | R² en la red (c) | R² en la red (d) |
+   |---|---|---|---|---|
+   | < 1 Hz | 535 | 0,92 | 0,25 | 0,17 |
+   | 1–5 Hz | 281 | 0,99 | 0,84 | 0,91 |
+   | > 5 Hz | 252 | 0,995 | 0,95 | 0,96 |
+
+   La mitad de las activas dispara a menos de 1 Hz. En 20 ensayos de 1 s eso
+   son pocos spikes por condición, y su R² en la red está dominado por el
+   ruido de conteo. Las neuronas bien medidas, de más de 5 Hz, siguen siendo
+   buenas copias aun con todo el cerebro reemplazado: el R² baja de 0,995 a
+   0,95. **El "R² mediano en la red de 0,71–0,80" de la Fase 2b exagera la
+   caída**, porque lo arrastran las neuronas casi silenciosas.
+3. **Las neuronas críticas no se distinguen en esta figura.** Las 15 que
+   rompen solas tienen el mismo R² aislado (0,991) y casi el mismo R² en la
+   red (0,83 con (c)) que las 34 que no rompen (0,82). La correlación de
+   rangos entre lo que rompe una neurona sola y su R² en la red es de −0,10
+   con (c) y −0,17 con (d), es decir, nula. CB4058 es la peor de las tres
+   críticas en la red (0,51), pero CB0553 (0,83) y CB0824 (0,83) están en la
+   media. **Ser una copia menos fiel no explica por qué una neurona rompe a la
+   mosca.**
+
+## Qué no muestra
+
+- **No separa el error del ruido.** Falta un techo de ruido: el R² de la
+  original contra otra corrida de la original con otra semilla. Con eso se
+  sabría cuánto del error en la red de las neuronas lentas es solo conteo. El
+  registro original que hay se hizo con una sola semilla (`registro_s0.npz`
+  y `registros/original.npz` son el mismo). **Costo: 1 registro en modo
+  completo, unos 5 min de CPU**, o algo menos en GPU si se valida el motor.
+  Sería útil también un segundo registro de (c) al 100 % con otra semilla,
+  con el mismo costo.
+- **No dice nada de las neuronas reemplazadas de a una.** Las críticas se
+  probaron solas, pero de esas corridas solo se guardaron las salidas, no la
+  tasa de cada neurona. La figura usa el registro al 100 %, otra situación.
+  Para el R² en la red de cada presináptica de MN9 reemplazada sola harían
+  falta **49 registros en modo completo, ~3,7 h de CPU**.
+- **No es causal.** Que una neurona esté peor en la red puede deberse a ella
+  o a que le llega otra entrada, porque todas sus presinápticas también están
+  reemplazadas. La figura no distingue entre las dos causas.
+
+## Cómo cambia la lectura de "copia local perfecta, red distinta"
+
+El resultado de fondo se mantiene. Cada copia es casi perfecta aislada, y aun
+así la mosca con todo reemplazado queda a 5 desviaciones típicas de la
+original. Pero la figura obliga a matizar el mecanismo. Para las neuronas que
+disparan de verdad, la red no destruye la fidelidad de cada pieza: el R² baja
+de 0,995 a 0,95. La distancia grande no viene de que cada neurona se vuelva
+irreconocible, sino de errores *moderados* por neurona que se acumulan en las
+lecturas. Y el quiebre temprano (Fase 2d) no lo deciden las peores copias,
+sino unas pocas neuronas cercanas a la salida, de ciertos tipos celulares,
+que son copias tan buenas como las demás.
