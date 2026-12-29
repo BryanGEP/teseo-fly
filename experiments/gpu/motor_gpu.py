@@ -17,7 +17,12 @@ Replica paso a paso el esquema de Brian2 del motor oficial (dt = 0,1 ms):
                    PoissonGroup: rand() < tasa·dt
     3. synapses    estímulo (retardo 0): v += w_syn·f_poi en su neurona;
                    recurrentes (retardo 1,8 ms = 18 pasos): g += w de los
-                   spikes de hace 18 pasos
+                   spikes de hace 18 pasos. Ambos solo en neuronas no
+                   refractarias: Brian genera `if(not_refractory) g += w`
+                   porque g y v son "unless refractory", y el umbral pone
+                   not_refractory = false en la neurona que acaba de disparar.
+                   (La primera versión de este motor no lo hacía y daba ~20 %
+                   más actividad que la CPU con estímulos fuertes.)
     4. resets      v = v_rst (salvo tasa_filtrada/regular), g = 0 solo en las
                    originales; último_spike = n
 
@@ -144,7 +149,7 @@ class MotorGPU:
             slot = n % PASOS_DLY
             n_t.fill_(n)
             # 1-2. integración + umbral de las originales (núcleo fusionado)
-            spk = self._paso_neuronas(v, g, ultimo, rfc, es_orig, n_t)
+            spk, libre = self._paso_neuronas(v, g, ultimo, rfc, es_orig, n_t)
             # 2. reglas de reemplazo (rfc = 0 en esas unidades: siempre "no refractarias")
             if hay_r:
                 vr, gr = v[filas], g[filas]
@@ -158,10 +163,13 @@ class MotorGPU:
                     edad = (n - ultimo[filas]).float() * (DT * 1e-3)
                     s |= (m_r == 5) & (edad * lam_v > ALFA_REGULAR) & (r < lam_v * (DT * 1e-3) / (1 - ALFA_REGULAR))
                 spk[filas] |= s
-            # 3. sinapsis: estímulo (retardo 0) y recurrentes que llegan ahora
+            # 3. sinapsis: estímulo (retardo 0) y recurrentes que llegan ahora. Como en
+            #    Brian ("unless refractory"), solo actúan sobre neuronas no refractarias;
+            #    el umbral marca refractaria a la que acaba de disparar (aun con rfc = 0).
+            acepta = libre & ~spk
             disp_est = torch.rand(p_est.shape, generator=gen, device=dev) < p_est
-            v.index_add_(0, cand, disp_est.float() * W_POI)
-            g += buf[slot]
+            v.index_add_(0, cand, (disp_est & acepta[cand]).float() * W_POI)
+            g += buf[slot] * acepta
             buf[slot].zero_()
             idx = torch.nonzero(spk)                      # (S, 2): neurona, ensayo
             if len(idx):
@@ -186,7 +194,7 @@ def _paso_neuronas(v, g, ultimo, rfc, es_orig, n):
     g_n = g * E_G
     v.copy_(torch.where(libre, v_n, v))
     g.copy_(torch.where(libre, g_n, g))
-    return libre & es_orig & (v > V_TH)
+    return libre & es_orig & (v > V_TH), libre
 
 
 def _reset(v, g, ultimo, cuenta, spk, modo, n):
