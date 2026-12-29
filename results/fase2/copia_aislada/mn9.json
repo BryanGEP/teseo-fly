@@ -1,0 +1,29 @@
+{
+  "n": 49,
+  "exploratorio": true,
+  "una_sola_comparacion": true,
+  "predictor_nuevo": "|sesgo de la copia aislada| \u00d7 salida total",
+  "rho_salida_total": 0.5023469387755102,
+  "ic95_salida_total": [
+    0.24110343654982794,
+    0.708200616277601
+  ],
+  "rho_nuevo": 0.376734693877551,
+  "ic95_nuevo": [
+    0.08372058752823627,
+    0.6299859634825699
+  ],
+  "dif_nuevo_menos_salida": -0.1256122448979592,
+  "ic95_dif": [
+    -0.42891668905179026,
+    0.18451386867412958
+  ],
+  "rho_sesgo_con_signo_solo": -0.13693877551020409,
+  "sesgo_aislado_hz_49": {
+    "mediana": -0.20937442779541016,
+    "p10_p90": [
+      -0.8956252217292785,
+      0.29062530994415303
+    ]
+  }
+}
