@@ -1,0 +1,33 @@
+{
+  "rompen_por_lectura": {
+    "actual": 5,
+    "sin_mn9": 5,
+    "amplia": 4
+  },
+  "rompen_por_grupo": {
+    "azar_1-5Hz": 0,
+    "azar_<1Hz": 0,
+    "azar_>5Hz": 0,
+    "mn9_no_rompe": 0,
+    "mn9_rompe": 5
+  },
+  "mn9_veredicto_igual_que_cpu": 10,
+  "mn9_desacuerdos": [],
+  "filtro_rapido": {
+    "rompen_completo": 5,
+    "marcadas_rapido": 2,
+    "se_escapan": 3,
+    "falsas_alarmas_rapido": 0,
+    "s_mosca_completo": 145.563998912,
+    "s_mosca_rapido": 36.862313575999906,
+    "horas_solo_completo_1068": 43.18398634389333,
+    "horas_rapido_mas_confirmacion_1068": 13.095019011407972,
+    "distancia_rapido_de_las_que_rompen": [
+      2.212,
+      0.918,
+      0.898,
+      0.894,
+      1.235
+    ]
+  }
+}

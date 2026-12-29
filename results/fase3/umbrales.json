@@ -1,0 +1,51 @@
+{
+  "n_activas_ref": 2623,
+  "lineas_base": {
+    "actual/completo": {
+      "min": 0.8110761775251673,
+      "mediana": 0.837960320548467,
+      "max": 0.9037712045932088,
+      "n_columnas": 1173
+    },
+    "sin_mn9/completo": {
+      "min": 0.8141709233484583,
+      "mediana": 0.8353175111096071,
+      "max": 0.9002616225297355,
+      "n_columnas": 1171
+    },
+    "amplia/completo": {
+      "min": 0.8424163630998028,
+      "mediana": 0.8764765071113352,
+      "max": 0.9087449957409873,
+      "n_columnas": 2623
+    },
+    "actual/rapido": {
+      "min": 0.8437334338860814,
+      "mediana": 0.876066334974678,
+      "max": 0.9348740807534666,
+      "n_columnas": 1173
+    },
+    "sin_mn9/rapido": {
+      "min": 0.8397090021634621,
+      "mediana": 0.8731170399408186,
+      "max": 0.9235706002219642,
+      "n_columnas": 1171
+    },
+    "amplia/rapido": {
+      "min": 0.880837480123808,
+      "mediana": 0.892073963899365,
+      "max": 0.9265987824843672,
+      "n_columnas": 2623
+    }
+  },
+  "umbrales": {
+    "actual/completo": 1.0,
+    "sin_mn9/completo": 1.01,
+    "amplia/completo": 1.019,
+    "actual/rapido": 1.045,
+    "sin_mn9/rapido": 1.034,
+    "amplia/rapido": 1.037
+  },
+  "seguir": true,
+  "motivo": "máximo de la línea base 0.904 dentro de [0.8, 1.0]"
+}
