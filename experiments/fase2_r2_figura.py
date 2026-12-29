@@ -65,6 +65,12 @@ def datos() -> pd.DataFrame:
         a, b = SEMILLAS_RUIDO
         df[f"r2_ruido_s{a}_s{b}"] = r2_en_red(Rk[a], Rk[b], act)
         df["r2_ruido"] = df[[f"r2_ruido_s{k}" for k in SEMILLAS_RUIDO]].mean(1)
+    # Copia (c) aislada funcionando: entrada original y disparo al azar (fase2_copia_aislada.py).
+    ca = DIR_SAL / "copia_aislada" / "comparacion.csv"
+    if ca.exists():
+        c = pd.read_csv(ca).set_index("indice")
+        df["r2_aislado_azar"] = df.indice.map(c.r2_aislado_azar)
+        df["sesgo_aislado_hz"] = df.indice.map(c.sesgo_aislado_hz)
     return df
 
 
@@ -73,7 +79,11 @@ DESPLAZ = {122180: (-95, 22), 4346: (6, -48), 60755: (40, -30)}   # etiquetas si
 
 
 def paneles(df):
-    out = [(f"r2_red_{n}", t, "en la red") for n, t in NIVELES.items()]
+    out = []
+    if "r2_aislado_azar" in df:
+        out.append(("r2_aislado_azar", "(c) aislada funcionando: entrada original,\ndisparo al azar, sin red",
+                    "aislada con azar"))
+    out += [(f"r2_red_{n}", t, "en la red") for n, t in NIVELES.items()]
     if "r2_ruido" in df:
         out.append(("r2_ruido", "techo de ruido: la original con otra semilla\n(media de 2 semillas)",
                     "original vs original"))
@@ -82,7 +92,11 @@ def paneles(df):
 
 def figura(df: pd.DataFrame):
     pan = paneles(df)
-    fig, axs = plt.subplots(1, len(pan), figsize=(6.2 * len(pan), 6.6), facecolor="white", sharey=True)
+    filas = 2 if len(pan) > 3 else 1
+    cols = int(np.ceil(len(pan) / filas))
+    fig, axs = plt.subplots(filas, cols, figsize=(6.4 * cols, 6.4 * filas), facecolor="white", sharex=True,
+                            sharey=True)
+    axs = np.atleast_1d(axs).ravel()
     for ax, (col, titulo, nombre_y) in zip(axs, pan):
         r2r = df[col]
         ok = df.r2_aislado.notna() & r2r.notna()
@@ -91,7 +105,7 @@ def figura(df: pd.DataFrame):
         d = df[ok].assign(x=ex, y=ey)
         n_techo = int((1 - r2r[ok] > TECHO).sum())
         ax.plot([PISO, TECHO], [PISO, TECHO], color=TINTA2, lw=1, ls="--", zorder=1)
-        ax.text(2.2e-3, 1.4e-3, "diagonal: igual error que aislada", color=TINTA2, fontsize=8.5,
+        ax.text(2.2e-3, 1.4e-3, "diagonal: igual error que el ajuste", color=TINTA2, fontsize=8.5,
                 rotation=37, rotation_mode="anchor")
         resto = d[~d.presinaptica_mn9]
         ax.scatter(resto.x, resto.y, s=9, color=GRIS, alpha=0.6, lw=0, zorder=2,
@@ -106,7 +120,7 @@ def figura(df: pd.DataFrame):
             ax.annotate(r.critica, (r.x, r.y), xytext=DESPLAZ[r.indice], textcoords="offset points",
                         fontsize=8.5, color=TINTA, arrowprops=dict(arrowstyle="-", color=TINTA2, lw=0.8))
         med_a, med_r = np.nanmedian(df.r2_aislado[ok]), np.nanmedian(r2r[ok])
-        ax.set_title(f"{titulo}\nR² mediano: aislado {med_a:.2f} · {nombre_y} {med_r:.2f}", loc="left",
+        ax.set_title(f"{titulo}\nR² mediano: ajuste {med_a:.2f} · {nombre_y} {med_r:.2f}", loc="left",
                      fontsize=11, color=TINTA)
         ax.text(0.98, 0.02, (f"{n_techo} con error > {TECHO:g} dibujadas arriba · " if n_techo else "")
                 + f"error < {PISO:g} dibujado en {PISO:g}", ha="right", fontsize=8, color=TINTA2,
@@ -115,7 +129,8 @@ def figura(df: pd.DataFrame):
         ax.set_yscale("log")
         ax.set_xlim(PISO * 0.8, TECHO * 1.3)
         ax.set_ylim(PISO * 0.8, TECHO * 1.3)
-        ax.set_xlabel("error aislado, 1 − R² del ajuste (entrada original)", color=TINTA)
+        ax.set_xlabel("error del ajuste, 1 − R² (entrada original, sin azar)", color=TINTA)
+        ax.xaxis.set_tick_params(labelbottom=True)
         ax.grid(color="#ececec", lw=0.8)
         ax.set_axisbelow(True)
         for s in ("top", "right"):
@@ -123,10 +138,12 @@ def figura(df: pd.DataFrame):
         for s in ("left", "bottom"):
             ax.spines[s].set_color("#cfcfcf")
         ax.tick_params(colors=TINTA2)
-    axs[0].set_ylabel("error frente a la original de referencia, 1 − R²", color=TINTA)
+    for ax in axs[::cols]:
+        ax.set_ylabel("error frente a la original de referencia, 1 − R²", color=TINTA)
     axs[0].legend(loc="upper left", fontsize=8.5, frameon=False)
-    fig.suptitle("Copia local frente a red: error por neurona activa (1 068). Abajo a la izquierda = más fiel; "
-                 "sobre la diagonal = peor en la red que aislada", x=0.01, ha="left", fontsize=12, color=TINTA)
+    fig.suptitle("Error por neurona activa (1 068) frente a la original de referencia. Abajo a la izquierda = más fiel;\n"
+                 "sobre la diagonal = peor que lo que predice el ajuste estático", x=0.01, ha="left", fontsize=12,
+                 color=TINTA)
     fig.tight_layout()
     fig.savefig(DIR_SAL / "r2_aislado_vs_red.png", dpi=150, facecolor="white")
 
@@ -137,6 +154,8 @@ def por_tasa(df) -> pd.DataFrame:
     for lo, hi, nombre in (*BINS_TASA, (0, np.inf, "todas")):
         s = df[(df.tasa_media_hz >= lo) & (df.tasa_media_hz < hi)]
         f = {"tasa": nombre, "n": len(s), "r2_aislado": s.r2_aislado.median()}
+        if "r2_aislado_azar" in s:
+            f["r2_aislado_azar"] = s.r2_aislado_azar.median()
         if "r2_ruido" in s:
             f["r2_ruido"] = s.r2_ruido.median()
             f["r2_ruido_entre_semillas_nuevas"] = s[f"r2_ruido_s{SEMILLAS_RUIDO[0]}_s{SEMILLAS_RUIDO[1]}"].median()
