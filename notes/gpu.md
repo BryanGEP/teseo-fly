@@ -164,6 +164,43 @@ GPU se midió con la CPU sin otra carga.
 - Las moscas con reemplazos son algo más lentas en GPU (~5 %) por las reglas
   aleatorias.
 
-## Comprobación extra de (b)
+## Comprobación extra de (b): no se detecta sesgo
 
-Pendiente al escribir esto: ver la sección siguiente.
+En la tabla (b), 3 de las 4 moscas reemplazadas quedaban en GPU por encima del
+máximo de CPU. Para ver si eso era un sesgo, se corrieron "(c), 5 %" y
+"CB4058 sola" con **5 semillas nuevas en cada motor**, cambiando solo la
+semilla de simulación (mismas neuronas reemplazadas y mismos parámetros).
+Script: `experiments/gpu/sesgo_b.py`; resultado: `results/gpu/sesgo_b.json`.
+
+**Regla, fijada antes de correr** (y subida al repositorio antes de lanzar):
+diferencia de medias GPU − CPU en distancia_ref con su intervalo del 95 % de
+Welch; sesgo si algún intervalo excluye el 0; sin agregar semillas después.
+
+| mosca | media GPU | media CPU | GPU − CPU | IC 95 % | ancho |
+|---|---|---|---|---|---|
+| (c), 5 % | 6,34 | 6,06 | +0,27 (+4,5 %) | −0,19 a +0,74 | 0,94 |
+| CB4058 sola | 1,42 | 1,40 | +0,01 (+1,0 %) | −0,04 a +0,07 | 0,11 |
+
+Semillas, distancia_ref:
+- (c), 5 %: GPU 6,24 · 6,45 · 6,45 · 6,55 · 5,99; CPU 6,24 · 6,00 · 5,70 · 6,60 · 5,77.
+- CB4058 sola: GPU 1,46 · 1,36 · 1,43 · 1,45 · 1,38; CPU 1,41 · 1,41 · 1,39 · 1,38 · 1,42.
+
+**Veredicto: no se detecta sesgo.** Los dos intervalos incluyen el 0. Pero 5
+semillas no descartan uno pequeño:
+- En "(c), 5 %" el intervalo admite desde −0,19 hasta **+0,74** (hasta un
+  +12 %). Las dos medias siguen del lado positivo, como en la tabla (b). Lejos
+  del umbral, eso no cambia ningún veredicto, pero sí movería las curvas de
+  distancia de la Fase 3 si se mezclaran moscas de CPU y GPU.
+- En "CB4058 sola", que está cerca del umbral, el intervalo admite hasta
+  +0,07. Ninguna de las 10 corridas cae bajo 1,0.
+
+Sobre el punto a vigilar de la varianza: aquí no se repite. En "CB4058 sola"
+la GPU varía **más** que la CPU entre semillas (DE 0,043 frente a 0,017), y en
+"(c), 5 %" algo menos (0,22 frente a 0,37). Junto con agua a 200 Hz (GPU DE 39
+frente a 75), no hay un patrón consistente; con tan pocas semillas parece
+ruido, pero no está descartado.
+
+**Recomendación para la Fase 3:** la GPU se puede usar, pero sin mezclar en
+una misma comparación moscas corridas en CPU y en GPU. Las líneas base, las
+réplicas y las moscas reemplazadas de un experimento deberían salir del mismo
+motor.
