@@ -38,6 +38,8 @@ activación y silenciamiento del paper.
 | 2 | Reemplazos graduales: 4 niveles de neurona simplificada, órdenes y barrido piloto | ✅ hecho |
 | 2b | Arreglo del nivel "tasa": tope, entrada filtrada y disparo regular | ✅ hecho |
 | 2c | Barrido completo sobre las 1 068 activas (4 órdenes, 3 semillas): punto de Teseo en 6–44 neuronas | ✅ hecho |
+| 2d | Neuronas críticas (presinápticas de MN9), copia aislada de verdad y techo de ruido: "copia local buena, red peor" (observación, no mecanismo) | ✅ hecho |
+| — | Motor de prueba en GPU (PyTorch), validado contra el de CPU; no es el oficial | ver [`notes/gpu.md`](notes/gpu.md) |
 
 Bitácoras: [`notes/fase0.md`](notes/fase0.md), [`notes/fase1_velocidad.md`](notes/fase1_velocidad.md),
 [`notes/fase1.md`](notes/fase1.md), [`notes/fase2.md`](notes/fase2.md).

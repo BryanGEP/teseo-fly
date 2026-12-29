@@ -430,15 +430,16 @@ La regla la descarta solo por el punto de 100 %. Si se quiere cambiar, basta
 con editar `decision_tasa.json`: el barrido corre primero los niveles fijos,
 así que el cambio no desperdicia simulaciones ya hechas.
 
-## Observación: "copia local perfecta, red distinta"
+## Observación: "copia local buena, red peor"
 
 > **Corrección posterior:** esta sección presentaba la idea como resultado y
 > daba la realimentación como causa. Es una observación; el mecanismo es una
 > hipótesis no probada. Ver la sección "Figura: R² aislado frente a R²
-> dentro de la red", que agrega el techo de ruido.
+> dentro de la red", que agrega el techo de ruido, y "La copia aislada de
+> verdad", que mide la copia funcionando sola (R² 0,90, no 0,99): la copia
+> local es buena, no perfecta.
 
-Cada neurona de reemplazo, mirada aislada, es una copia casi perfecta de la
-original: el ajuste estático explica el 98–99 % de la variación de su tasa
+El ajuste de cada neurona de reemplazo, mirado aislado, es casi perfecto: el ajuste estático explica el 98–99 % de la variación de su tasa
 entre condiciones (R² mediano 0,984–0,986), y reemplazar *una sola*
 neurona, incluso la más activa, deja a la mosca dentro de la línea base. Sin
 embargo, cuando **todas** las neuronas activas se reemplazan a la vez, el R²
@@ -988,11 +989,13 @@ Sobre la diagonal, la neurona es peor en la red que aislada. Hay un panel para
   o a que le llega otra entrada, porque todas sus presinápticas también están
   reemplazadas. La figura no distingue entre las dos causas.
 
-## Cómo cambia la lectura de "copia local perfecta, red distinta"
+## Cómo cambia la lectura de "copia local buena, red peor"
 
-"Copia local perfecta, red distinta" es una observación, no una conclusión
-ni un mecanismo demostrado. Lo que sí está medido: cada copia es casi
-perfecta aislada (R² 0,99), y dentro de la red reemplazada cada neurona se
+"Copia local buena, red peor" (antes "copia local perfecta, red distinta";
+"perfecta" exageraba: ver abajo la copia aislada funcionando, con R² 0,90)
+es una observación, no una conclusión ni un mecanismo demostrado. Lo que sí
+está medido: el ajuste de cada copia es casi perfecto (R² 0,99), la copia
+funcionando aislada es buena (0,90), y dentro de la red reemplazada cada neurona se
 aleja de su original bastante más de lo que explica el ruido (98 % del error
 por encima del techo). La mosca con todo reemplazado queda a 5 desviaciones
 típicas de la original.
@@ -1074,3 +1077,113 @@ de la unidad estocástica aislada, no está medido. Medirlo no requiere
 simular la mosca entera: basta con correr cada una de las 49 copias sola,
 alimentada con la entrada original registrada, lo que sería barato (minutos),
 pero exige un script nuevo.
+
+---
+
+# La copia aislada de verdad: entrada original y disparo al azar
+
+Script: `experiments/fase2_copia_aislada.py`. Datos en
+`results/fase2/copia_aislada/`: `registro.npz`, `comparacion.csv` (por
+neurona), `por_tasa.csv`, `mn9.json`, `mn9_sesgo_aislado.csv`. Figuras:
+`descomposicion.png` y el panel superior izquierdo de
+`results/fase2/r2_aislado_vs_red.png`.
+
+**Cómo se midió.** A cada una de las 1 068 activas se le agregó una "sombra":
+una unidad (c) con sus parámetros ajustados, al final del `NeuronGroup`, que
+recibe exactamente las mismas sinapsis de entrada que la neurona (mismos
+presinápticos, pesos y retardo) pero no tiene sinapsis de salida. La red es
+la mosca original intacta, así que cada sombra ve los mismos spikes de
+entrada que su neurona en cada ensayo, dispara con su propio azar y no
+realimenta a nadie. Es la batería completa (32 condiciones × 20 ensayos de
+1 s) con el motor oficial de CPU: 1 corrida, 5,5 min con 12 procesos, para
+las 1 068 a la vez (341 067 sinapsis duplicadas).
+
+Comprobaciones: la parte original de esa corrida se comporta como la
+original (R² mediano 0,996 frente a la referencia, igual que el techo de
+ruido), y las sombras disparan en total el 96 % que sus neuronas.
+
+## Cuatro R² por grupo de tasa
+
+Todos contra el mismo registro de referencia de la original (medianas):
+
+| tasa | n | ajuste estático | copia aislada con azar | en la red (c) | techo de ruido |
+|---|---|---|---|---|---|
+| < 1 Hz | 535 | 0,92 | 0,48 | 0,25 | 0,93 |
+| 1–5 Hz | 281 | 0,99 | 0,96 | 0,84 | 0,998 |
+| > 5 Hz | 252 | 0,995 | 0,98 | 0,95 | 1,000 |
+| todas | 1 068 | 0,99 | 0,90 | 0,71 | 0,995 |
+
+La copia funcionando sola es peor que su ajuste, sobre todo en las neuronas
+lentas (0,92 → 0,48). Comparada con su propia neurona en la misma corrida
+(misma entrada exacta, sin la diferencia de realización del estímulo) da casi
+lo mismo: 0,91 de mediana.
+
+## De dónde sale la brecha
+
+Descomposición aditiva del error mediano en la red (1 − R²), con todos los
+errores contra la misma referencia:
+
+- **ruido:** el techo de ruido;
+- **ajuste:** el error del ajuste estático;
+- **copia funcionando:** aislada − ruido − ajuste (lo que agregan el azar del
+  disparo y la dinámica que el ajuste sobre medias no ve);
+- **residuo en la red:** en la red − aislada.
+
+| tasa | ruido | ajuste | copia funcionando | residuo en la red | 1 − R² en la red |
+|---|---|---|---|---|---|
+| < 1 Hz | 9 % | 11 % | 49 % | 31 % | 0,75 |
+| 1–5 Hz | 1 % | 5 % | 18 % | 76 % | 0,16 |
+| > 5 Hz | 1 % | 10 % | 21 % | 68 % | 0,05 |
+| todas | 2 % | 5 % | 28 % | 66 % | 0,29 |
+
+**Cómo leer esta tabla, y cómo no:**
+- **"Residuo en la red" es un residuo, no un mecanismo.** Es lo que queda
+  después de restar lo demás, e incluye el error acumulado: dentro de la red,
+  cada copia recibe entradas que ya vienen de otras copias equivocadas. No
+  separa amplificación por retroalimentación de simple suma de errores que
+  llegan por las entradas, y **no demuestra retroalimentación**.
+- **Los porcentajes dependen de cómo se reparte el error.** Son diferencias
+  de medianas (no medianas de diferencias), suponen que los errores se suman,
+  y el orden de la resta asigna a "copia funcionando" lo que podría ser una
+  interacción entre ajuste y azar. Otra forma de repartir daría otros números.
+- **Qué sí dice:** en las neuronas lentas (< 1 Hz), la mayor parte del error
+  ya está en la copia funcionando sola, antes de la red. En las de más de
+  1 Hz, la copia sola es buena (0,96–0,98) y la mayor parte del error aparece
+  solo dentro de la red reemplazada.
+
+**Sesgo real de la copia.** Media sobre condiciones de (tasa de la sombra −
+tasa de su neurona en la misma corrida): casi nulo en las lentas (+0,002 Hz),
+−0,06 Hz (−2 %) en las de 1–5 Hz y −0,48 Hz (−4,6 %) en las de más de 5 Hz.
+Las copias rápidas disparan un poco menos que sus neuronas.
+
+## EXPLORATORIO: el sesgo real en las 49 presinápticas de MN9
+
+Una sola comparación, fijada antes de correr: |sesgo real de la copia
+aislada| × salida total frente a la salida total sola, como predictores de la
+distancia_ref al reemplazar cada neurona sola (correlación de rangos, IC del
+95 % por bootstrap de neuronas, 10 000 remuestreos, diferencia pareada).
+
+| predictor | rho | IC 95 % |
+|---|---|---|
+| salida total | 0,50 | 0,24 a 0,71 |
+| \|sesgo real\| × salida total | 0,38 | 0,08 a 0,63 |
+| diferencia | −0,13 | −0,43 a 0,18 |
+
+El sesgo real no mejora la predicción; si acaso la empeora, aunque el
+intervalo incluye el cero. El sesgo con signo solo da rho −0,14. Sesgo de las
+49: mediana −0,21 Hz (p10–p90 de −0,90 a +0,29 Hz). Con esto se cierra la
+pregunta del sesgo para estas 49: no es lo que separa a las que rompen.
+
+## Cierre de la Fase 2
+
+- La copia local es **buena, no perfecta**: su ajuste es casi perfecto
+  (0,99), pero funcionando sola, con su azar, baja a 0,90 (0,48 en las
+  neuronas de menos de 1 Hz).
+- Dentro de la red reemplazada cada neurona queda **peor** (0,71), bastante
+  por encima del ruido.
+- La mayor parte de esa caída adicional en las neuronas de más de 1 Hz
+  aparece solo en la red. Es un residuo que incluye error acumulado; que sea
+  retroalimentación es una hipótesis sin probar.
+- Ni la fidelidad de la copia ni su sesgo explican qué neuronas rompen a la
+  mosca solas; lo que más se asocia es la salida total y el tipo celular
+  (Fase 2d).
