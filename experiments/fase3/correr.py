@@ -1,0 +1,142 @@
+"""Fase 3 en GPU: originales (referencia + 12 réplicas) y moscas de una sola neurona (c).
+
+Corre en el venv de GPU (/root/teseo-fly/.venv-gpu) con PATH limpio. Lote de 128.
+Lee results/fase3/entradas.npz (de preparar.py).
+
+Cada mosca se guarda en results/fase3/moscas/<modo>/<etiqueta>.npz con los
+CONTEOS de spikes por ensayo de un conjunto de neuronas, para poder cambiar la
+lectura sin volver a simular:
+  idx      (J,)          índices de Brian guardados
+  cuentas  (C, n_run, J) uint16
+  fuera    (C, n_run)    spikes de todas las neuronas que no están en idx
+  modo_mosca, n_run, t_run_ms, semilla, segundos, reemplazada (−1 = original)
+Originales: se guardan todas las neuronas que dispararon en esa corrida, más
+las salidas. Moscas de una neurona: el conjunto fijo activas_ref.npy (todas las
+que dispararon en alguna original completa, más las salidas), que escribe
+`analizar.py base`.
+
+Subcomandos:
+  originales            referencia (k = 0) y 12 réplicas (k = 1..12), en modo completo y rápido
+  piloto                las 40 neuronas de results/fase3/piloto.csv, en modo completo y rápido
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "experiments" / "gpu"))
+
+import numpy as np
+import pandas as pd
+import torch
+
+from motor_gpu import Ensayos, pasos
+
+DIR_F3 = RAIZ / "results" / "fase3"
+LOTE = 128
+MODOS = {"completo": {"n_run": 20, "t_run_ms": 1000.0}, "rapido": {"n_run": 10, "t_run_ms": 500.0}}
+SEMILLA = 20261229
+N_REPLICAS = 12
+
+
+def semilla_original(k, modo):
+    return SEMILLA + 100 * k + (50 if modo == "rapido" else 0)
+
+
+def semilla_neurona(indice, modo):
+    return SEMILLA + 1_000_000 + 2 * int(indice) + (1 if modo == "rapido" else 0)
+
+
+def entradas():
+    return dict(np.load(DIR_F3 / "entradas.npz"))
+
+
+def config(d, indice: int | None):
+    """(modo, a, b, c) de largo N: todo original salvo, si se da, una activa en (c)."""
+    n = int(d["n"])
+    modo = np.zeros(n, np.int8)
+    a = np.zeros(n, np.float32)
+    b = np.zeros(n, np.float32)
+    c = np.zeros(n, np.float32)
+    if indice is not None:
+        j = int(np.flatnonzero(d["activas"] == indice)[0])
+        modo[indice], a[indice], b[indice], c[indice] = d["modo"][j], d["a"][j], d["b"][j], d["c"][j]
+    return modo, a, b, c
+
+
+def correr_mosca(mot, d, cfg, modo_mosca: str, semilla: int):
+    """Conteos (C, n_run, N) en la CPU (int32) y segundos de GPU."""
+    nr, t_ms = MODOS[modo_mosca]["n_run"], MODOS[modo_mosca]["t_run_ms"]
+    C = len(d["condiciones"])
+    trabajos = [(ci, k) for ci in range(C) for k in range(nr)]
+    out = np.zeros((C, nr, int(d["n"])), np.int32)
+    modo, a, b, c = cfg
+    torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    for j in range(0, len(trabajos), LOTE):
+        tr = trabajos[j:j + LOTE]
+        B = len(tr)
+        cs = [ci for ci, _ in tr]
+        rep = lambda x: np.broadcast_to(x[None], (B, len(x)))
+        e = Ensayos(d["cand"], d["tasas"][cs], d["estimulada"][cs], rep(modo), rep(a), rep(b), rep(c))
+        cuenta = mot.correr(e, pasos(t_ms), semilla * 1000 + j).cpu().numpy()
+        for (ci, k), x in zip(tr, cuenta):
+            out[ci, k] = x
+    torch.cuda.synchronize()
+    return out, time.perf_counter() - t0
+
+
+def guardar(ruta, cuentas, idx, **meta):
+    fuera_mask = np.ones(cuentas.shape[2], bool)
+    fuera_mask[idx] = False
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(ruta, idx=idx.astype(np.int32), cuentas=cuentas[:, :, idx].astype(np.uint16),
+                        fuera=cuentas[:, :, fuera_mask].sum(2).astype(np.int64),
+                        **{k: np.array(v) for k, v in meta.items()})
+
+
+def motor():
+    import correr_gpu as cg
+    return cg.motor()
+
+
+def cmd_originales():
+    d = entradas()
+    mot = motor()
+    for modo_mosca in ("completo", "rapido"):
+        for k in range(N_REPLICAS + 1):
+            etq = "referencia" if k == 0 else f"original_s{k}"
+            ruta = DIR_F3 / "moscas" / modo_mosca / f"{etq}.npz"
+            if ruta.exists():
+                continue
+            s = semilla_original(k, modo_mosca)
+            cu, seg = correr_mosca(mot, d, config(d, None), modo_mosca, s)
+            idx = np.union1d(np.flatnonzero(cu.sum((0, 1)) > 0), d["idx_salidas"])
+            guardar(ruta, cu, idx, modo_mosca=modo_mosca, semilla=s, segundos=seg, reemplazada=-1,
+                    **MODOS[modo_mosca])
+            print(f"{modo_mosca}/{etq}: {seg:.0f} s, {len(idx)} neuronas guardadas", flush=True)
+
+
+def cmd_piloto():
+    d = entradas()
+    idx = np.load(DIR_F3 / "activas_ref.npy")
+    p = pd.read_csv(DIR_F3 / "piloto.csv")
+    mot = motor()
+    for modo_mosca in ("completo", "rapido"):
+        for i in p.indice:
+            etq = f"n{int(i)}"
+            ruta = DIR_F3 / "moscas" / modo_mosca / f"{etq}.npz"
+            if ruta.exists():
+                continue
+            s = semilla_neurona(i, modo_mosca)
+            cu, seg = correr_mosca(mot, d, config(d, int(i)), modo_mosca, s)
+            guardar(ruta, cu, idx, modo_mosca=modo_mosca, semilla=s, segundos=seg, reemplazada=int(i),
+                    **MODOS[modo_mosca])
+            print(f"{modo_mosca}/{etq}: {seg:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    {"originales": cmd_originales, "piloto": cmd_piloto}[sys.argv[1]]()
