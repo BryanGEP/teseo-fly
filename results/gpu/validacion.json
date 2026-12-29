@@ -1,0 +1,41 @@
+{
+  "distancia_ref_pares_gpu": [
+    0.8393712560448059,
+    0.8676214738617416
+  ],
+  "distancia_ref_gpu_originales_vs_cpu": [
+    0.919,
+    0.882,
+    0.867
+  ],
+  "distancia_ref_cpu_linea_base": [
+    0.822248675663183,
+    0.8902758723865831
+  ],
+  "moscas": [
+    {
+      "mosca": "b_silenciada_aleatorio_s0_f010p0_c",
+      "cpu": 11.181,
+      "gpu": 11.229,
+      "mismo_lado_del_umbral": true
+    },
+    {
+      "mosca": "b_tasa_filtrada_tope_aleatorio_s0_f050p0_c",
+      "cpu": 6.673,
+      "gpu": 6.846,
+      "mismo_lado_del_umbral": true
+    },
+    {
+      "mosca": "crit_tasa_filtrada_tope_s0_k010",
+      "cpu": 0.884,
+      "gpu": 0.902,
+      "mismo_lado_del_umbral": true
+    },
+    {
+      "mosca": "crit_tasa_filtrada_tope_s0_sola122180",
+      "cpu": 1.385,
+      "gpu": 1.413,
+      "mismo_lado_del_umbral": true
+    }
+  ]
+}

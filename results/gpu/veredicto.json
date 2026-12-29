@@ -1,0 +1,96 @@
+{
+  "a": {
+    "distancia_ref_gpu": [
+      0.9190778738025656,
+      0.8815976594719179,
+      0.8669660458999813
+    ],
+    "linea_base_cpu": [
+      0.822248675663183,
+      0.8902758723865831
+    ],
+    "tope": 0.9902758723865831,
+    "pasa": true
+  },
+  "b": [
+    {
+      "mosca": "b_silenciada_aleatorio_s0_f010p0_c",
+      "gpu": 11.22926093879401,
+      "cpu_semillas": [
+        11.180672519120655,
+        10.640315501699547,
+        11.002403102689826
+      ],
+      "mediana_cpu": 11.002403102689826,
+      "dif_gpu_cpu": 0.22685783610418397,
+      "dif_max_entre_semillas_cpu": 0.5403570174211083,
+      "veredicto": "pasa"
+    },
+    {
+      "mosca": "b_tasa_filtrada_tope_aleatorio_s0_f050p0_c",
+      "gpu": 6.846411233915298,
+      "cpu_semillas": [
+        6.673293512880351,
+        6.018692742185742,
+        6.210117091118683
+      ],
+      "mediana_cpu": 6.210117091118683,
+      "dif_gpu_cpu": 0.6362941427966149,
+      "dif_max_entre_semillas_cpu": 0.6546007706946089,
+      "veredicto": "pasa"
+    },
+    {
+      "mosca": "crit_tasa_filtrada_tope_s0_k010",
+      "gpu": 0.9017387349391603,
+      "cpu_semillas": [
+        0.8839324709873838,
+        0.8836429590089891,
+        0.908554723792081
+      ],
+      "mediana_cpu": 0.8839324709873838,
+      "dif_gpu_cpu": 0.017806263951776535,
+      "dif_max_entre_semillas_cpu": 0.024911764783091872,
+      "veredicto": "pasa"
+    },
+    {
+      "mosca": "crit_tasa_filtrada_tope_s0_sola122180",
+      "gpu": 1.41297257186322,
+      "cpu_semillas": [
+        1.3853815170695993,
+        1.372917049270551,
+        1.3289182349388202
+      ],
+      "mediana_cpu": 1.372917049270551,
+      "dif_gpu_cpu": 0.04005552259266909,
+      "dif_max_entre_semillas_cpu": 0.05646328213077911,
+      "veredicto": "pasa"
+    }
+  ],
+  "c": {
+    "condiciones_con_sesgo": [
+      {
+        "condicion": "agua@200Hz",
+        "grupo": "todas",
+        "dif_relativa": 0.013902971521019936
+      },
+      {
+        "condicion": "agua@200Hz",
+        "grupo": "no_estimuladas",
+        "dif_relativa": 0.02310802973806858
+      }
+    ],
+    "positivas_de_32": {
+      "no_estimuladas": 22,
+      "todas": 20
+    },
+    "sesgo_sistematico_por_signo": {
+      "no_estimuladas": false,
+      "todas": false
+    },
+    "dif_relativa_min_max": [
+      -0.031397607177495956,
+      0.02310802973806858
+    ],
+    "pasa": false
+  }
+}

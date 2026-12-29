@@ -1,0 +1,43 @@
+{
+  "n_activas_union": 1619,
+  "cpu_vs_cpu": {
+    "pearson_log": 0.9993814274156382,
+    "pearson": 0.9996806592207947,
+    "razon_tasa_media": 1.0026381015777588,
+    "dif_abs_mediana_hz": 0.0,
+    "dif_abs_p95_hz": 0.8999996185302734,
+    "activas_solo_en_una": 97
+  },
+  "gpu_vs_cpu": {
+    "pearson_log": 0.9994751060876468,
+    "pearson": 0.9996683358185033,
+    "razon_tasa_media": 0.9992383718490601,
+    "dif_abs_mediana_hz": 0.0,
+    "dif_abs_p95_hz": 0.9000005722045898,
+    "activas_solo_en_una": 89
+  },
+  "gpu_vs_gpu": {
+    "pearson_log": 0.9994803335682745,
+    "pearson": 0.999655333304489,
+    "razon_tasa_media": 1.0018681287765503,
+    "dif_abs_mediana_hz": 0.0,
+    "dif_abs_p95_hz": 0.9000005722045898,
+    "activas_solo_en_una": 95
+  },
+  "gpu_vs_gpu_otro_par": {
+    "pearson_log": 0.9994778780721644,
+    "pearson": 0.999693898603383,
+    "razon_tasa_media": 0.9994513988494873,
+    "dif_abs_mediana_hz": 0.0,
+    "dif_abs_p95_hz": 0.8000030517578125,
+    "activas_solo_en_una": 67
+  },
+  "gpu_media3_vs_cpu_media2": {
+    "pearson_log": 0.9997776571440868,
+    "pearson": 0.9998685308605503,
+    "razon_tasa_media": 0.9994936585426331,
+    "dif_abs_mediana_hz": 0.0,
+    "dif_abs_p95_hz": 0.5583343505859375,
+    "activas_solo_en_una": 57
+  }
+}
