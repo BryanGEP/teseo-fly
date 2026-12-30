@@ -1,0 +1,56 @@
+{
+  "lplc2": {
+    "salida": "DNp01",
+    "min_frec": 42.925,
+    "max_frec": 131.275,
+    "dosis": true,
+    "especifica": true,
+    "reproduce": true
+  },
+  "lc4": {
+    "salida": "DNp01",
+    "min_frec": 0.7,
+    "max_frec": 82.7,
+    "dosis": true,
+    "especifica": true,
+    "reproduce": true
+  },
+  "lc16": {
+    "salida": "MDN",
+    "min_frec": 0.0,
+    "max_frec": 15.85,
+    "dosis": true,
+    "especifica": true,
+    "reproduce": true
+  },
+  "azucar_izq": {
+    "salida": "MN9",
+    "min_frec": 0.0,
+    "max_frec": 39.15,
+    "dosis": true,
+    "especifica": false,
+    "MN9_contralateral_vs_ipsilateral": [
+      39.15,
+      50.0
+    ],
+    "reproduce": false
+  },
+  "jo_f": {
+    "aBN1_max_jo_f": 5.2,
+    "aBN1_max_jo_ce": 73.1,
+    "reproduce": false
+  },
+  "ir94e": {
+    "MN9_ir0": 68.0,
+    "MN9_ir200": 3.1,
+    "caida": 64.9,
+    "ee": 1.2245299850189566,
+    "reproduce": true
+  },
+  "azucar_agua": {
+    "azucar40": 5.4,
+    "agua40": 0.0,
+    "ambas40": 25.75,
+    "reproduce": true
+  }
+}
