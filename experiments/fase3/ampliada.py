@@ -10,7 +10,9 @@ Subcomandos (venv de CPU):
              las activas nuevas, y compara el ajuste de la Fase 2 con uno nuevo
              sobre las 48 condiciones. Escribe copias.json. NO cambia las copias.
   fijar_copias [fase2|reajuste]
-             agrega a entradas.npz las activas y los parámetros (c) elegidos.
+             escribe copias.npz (reajuste) o copias_fase2.npz (control) con las
+             activas y los parámetros (c).
+  piloto_lista  las 40 del piloto anterior + 20 activas nuevas al azar -> piloto.csv
 """
 from __future__ import annotations
 
@@ -162,11 +164,25 @@ def cmd_fijar_copias(fuente: str):
         raise SystemExit("fuente: fase2 | reajuste")
     modo, a, b, c = _compactar(m.configurar(NIVEL, act))
     reg = dict(np.load(DIR_A / "registro.npz"))
-    d = dict(np.load(DIR_A / "entradas.npz"))
-    d.update(activas=act, modo=modo[act], a=a[act], b=b[act], c=c[act], tasa_media=reg["R"][:, act].mean(0),
-             activas_nuevas=rj["activas_nuevas"], fuente_copias=np.array(fuente))
-    np.savez_compressed(DIR_A / "entradas.npz", **d)
-    print(f"copias {fuente}: {len(act)} activas")
+    nombre = "copias.npz" if fuente == "reajuste" else "copias_fase2.npz"
+    np.savez_compressed(DIR_A / nombre, activas=act, modo=modo[act], a=a[act], b=b[act], c=c[act],
+                        tasa_media=reg["R"][:, act].mean(0), activas_nuevas=rj["activas_nuevas"],
+                        fuente_copias=np.array(fuente))
+    print(f"copias {fuente} -> {nombre}: {len(act)} activas")
+
+
+def cmd_piloto_lista():
+    """Las 40 del piloto anterior + 20 al azar entre las activas nuevas (semilla fija 20261230)."""
+    rj = dict(np.load(DIR_A / "reajuste.npz"))
+    reg = dict(np.load(DIR_A / "registro.npz"))
+    p = pd.read_csv(RAIZ / "results" / "fase3" / "piloto.csv")
+    rng = np.random.default_rng(20261230)
+    nuevas = rng.choice(rj["activas_nuevas"], 20, replace=False)
+    p = pd.concat([p, pd.DataFrame({"indice": nuevas.astype(int), "grupo": "nueva"})], ignore_index=True)
+    p["tasa_media_ampliada_hz"] = reg["R"][:, p.indice].mean(0)
+    assert np.isin(p.indice, rj["activas"]).all()
+    p.to_csv(DIR_A / "piloto.csv", index=False)
+    print(p.groupby("grupo").size().to_string())
 
 
 if __name__ == "__main__":
@@ -174,4 +190,5 @@ if __name__ == "__main__":
     if cmd == "fijar_copias":
         cmd_fijar_copias(sys.argv[2])
     else:
-        {"registro": cmd_registro, "entradas": cmd_entradas, "copias": cmd_copias}[cmd]()
+        {"registro": cmd_registro, "entradas": cmd_entradas, "copias": cmd_copias,
+         "piloto_lista": cmd_piloto_lista}[cmd]()

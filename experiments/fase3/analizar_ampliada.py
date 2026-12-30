@@ -11,7 +11,18 @@ Reglas: ver notes/fase3.md, "Batería ampliada". Resumen:
   - nulas: tasa de falsas alarmas; si en alguna batería y lectura pasa del 5 %,
     "seguir": false.
 
-Subcomandos: base | nulas | piloto
+Subcomandos: base | nulas | piloto | control | recorte
+
+control: las 10 presinápticas de MN9 con copias de la Fase 2 (n<i>_f2) y
+  reajustadas (n<i>), misma semilla. Franja 0,9–1,1 en la batería original:
+  fuera de la franja en los dos ajustes, el veredicto debe coincidir; dentro en
+  alguno, se repite con 2 semillas nuevas en los dos (extra.csv) y se comparan
+  las medias de las 3 corridas.
+recorte: cada mosca del piloto, completa contra "recortada" (condiciones
+  omitidas reemplazadas por su nula de relleno, asignada al azar con semilla
+  20261231). Franja = umbral ± 0,1. Sesgo sistemático = IC 95 % de la diferencia
+  media excluye 0 y |media| > 0,02. Además cuenta si la copia dispara en alguna
+  condición omitida.
 """
 from __future__ import annotations
 
@@ -184,5 +195,134 @@ def cmd_piloto():
     print(json.dumps(out, indent=2, ensure_ascii=False, default=float))
 
 
+FRANJA = 0.1
+SEMILLA_RELLENO = 20261231
+
+
+def dist_original(etq, d, reps):
+    res = {l: cargar_res(etq, an.lectura(d, l)) for l in ("actual",)}
+    ic = idx_conds("original")
+    r = sub(res["actual"], ic)
+    filas = [comparar(sub(x, ic), r, clasificar=False) for x in reps["actual"]]
+    return float(pd.DataFrame(filas).median(numeric_only=True)["distancia_ref"])
+
+
+def cmd_control():
+    d = dict(np.load(DIR_A / "entradas.npz"))
+    reps = {"actual": [cargar_res(f"original_s{k}", an.lectura(d, "actual")) for k in range(1, N_REP + 1)]}
+    p = pd.read_csv(DIR_A / "piloto.csv")
+    mn9 = p[p.grupo.str.startswith("mn9")].indice.astype(int)
+    filas, extra = [], []
+    for i in mn9:
+        fila = {"indice": i}
+        for fuente, suf in (("reajuste", ""), ("fase2", "_f2")):
+            corr = [f"n{i}{suf}"] + [f"n{i}{suf}_s{j}" for j in (1, 2)]
+            vals = [dist_original(e, d, reps) for e in corr if (DIR_A / "moscas" / "completo" / f"{e}.npz").exists()]
+            fila[f"{fuente}_primera"] = vals[0]
+            fila[f"{fuente}_n"] = len(vals)
+            fila[f"{fuente}_media"] = float(np.mean(vals))
+        en_franja = any(abs(fila[f"{f}_primera"] - an.UMBRAL) <= FRANJA for f in ("reajuste", "fase2"))
+        fila["en_franja"] = en_franja
+        if en_franja:
+            extra += [{"indice": i, "fuente": f, "j": j} for f in ("reajuste", "fase2") for j in (1, 2)]
+            fila["veredicto_reajuste"] = fila["reajuste_media"] > an.UMBRAL
+            fila["veredicto_fase2"] = fila["fase2_media"] > an.UMBRAL
+            fila["completas"] = fila["reajuste_n"] == 3 and fila["fase2_n"] == 3
+        else:
+            fila["veredicto_reajuste"] = fila["reajuste_primera"] > an.UMBRAL
+            fila["veredicto_fase2"] = fila["fase2_primera"] > an.UMBRAL
+            fila["completas"] = True
+        fila["coinciden"] = fila["veredicto_reajuste"] == fila["veredicto_fase2"]
+        filas.append(fila)
+    df = pd.DataFrame(filas)
+    df.to_csv(DIR_A / "control_copias.csv", index=False)
+    pd.DataFrame(extra, columns=["indice", "fuente", "j"]).to_csv(DIR_A / "extra.csv", index=False)
+    out = {"n": len(df), "fuera_de_franja": int((~df.en_franja).sum()),
+           "fuera_de_franja_coinciden": int(df[~df.en_franja].coinciden.sum()),
+           "en_franja": int(df.en_franja.sum()), "en_franja_completas": bool(df[df.en_franja].completas.all()),
+           "en_franja_coinciden": int(df[df.en_franja].coinciden.sum()),
+           "sensibilidad_al_ajuste": df[df.en_franja & df.completas & ~df.coinciden].indice.tolist(),
+           "falla_fuera_de_franja": df[~df.en_franja & ~df.coinciden].indice.tolist()}
+    (DIR_A / "control_copias.json").write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(df.round(3).to_string(index=False))
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+
+
+def condiciones_a_simular(regla="registro_o_copia"):
+    """keep[c, i] (C, N): la original dispara en el registro o la copia reajustada dispararía."""
+    reg = dict(np.load(DIR_A / "registro.npz"))
+    rj = dict(np.load(DIR_A / "reajuste.npz"))
+    R, E = reg["R"], reg["E"]
+    pred = np.minimum(rj["r_max"], np.maximum(0, rj["g"] * E + rj["b"]))
+    keep = (R > 0) | (pred > 0)
+    if regla == "ampliada_gpu":
+        for k in range(N_REP + 1):
+            m = an.cargar("completo", "referencia" if k == 0 else f"original_s{k}")
+            keep[:, m["idx"]] |= m["cuentas"].sum(1) > 0
+    return keep
+
+
+def cmd_recorte():
+    regla = sys.argv[2] if len(sys.argv) > 2 else "registro_o_copia"
+    d = dict(np.load(DIR_A / "entradas.npz"))
+    um = json.loads((DIR_A / "umbrales.json").read_text(encoding="utf-8"))["umbrales"]
+    keep = condiciones_a_simular(regla)
+    p = pd.read_csv(DIR_A / "piloto.csv")
+    rellenos = sorted((DIR_A / "moscas" / "completo").glob("relleno_*.npz"))
+    asign = np.random.default_rng(SEMILLA_RELLENO).integers(0, len(rellenos), len(p))
+    cols = an.lectura(d, "actual")
+    reps = [cargar_res(f"original_s{k}", cols) for k in range(1, N_REP + 1)]
+    claves = [("original/actual", "original"), ("ampliada/actual", "ampliada")] + \
+             [(f"circuito_{c}", c) for c in CIRCUITOS]
+    filas = []
+    for (i, grupo), a_r in zip(p[["indice", "grupo"]].itertuples(index=False), asign):
+        i = int(i)
+        m = an.cargar("completo", f"n{i}")
+        full = an.resultado(m, cols, f"n{i}")
+        rel = an.resultado(dict(np.load(rellenos[a_r])), cols, "relleno")
+        omit = ~keep[:, i]
+        rec = ResultadoBateria(np.where(omit[:, None, None], rel.tasas, full.tasas), full.condiciones,
+                               full.salidas, f"n{i}_rec", full.meta)
+        pos = int(np.flatnonzero(m["idx"] == i)[0])
+        spk_omit = int(m["cuentas"][omit][:, :, pos].sum())
+        fila = {"indice": i, "grupo": grupo, "relleno": rellenos[a_r].stem, "n_omitidas": int(omit.sum()),
+                "spikes_copia_en_omitidas": spk_omit}
+        for clave, conj in claves:
+            ic = idx_conds(conj)
+            dd = {}
+            for nombre, r in (("completa", full), ("recortada", rec)):
+                f = [comparar(sub(x, ic), sub(r, ic), clasificar=False) for x in reps]
+                dd[nombre] = float(pd.DataFrame(f).median(numeric_only=True)["distancia_ref"])
+            u = um[clave]
+            fila[f"{clave}|completa"], fila[f"{clave}|recortada"] = dd["completa"], dd["recortada"]
+            fila[f"{clave}|dif"] = dd["recortada"] - dd["completa"]
+            fuera = abs(dd["completa"] - u) > FRANJA and abs(dd["recortada"] - u) > FRANJA
+            fila[f"{clave}|cambia_fuera_franja"] = fuera and ((dd["completa"] > u) != (dd["recortada"] > u))
+            fila[f"{clave}|cambia"] = (dd["completa"] > u) != (dd["recortada"] > u)
+        filas.append(fila)
+    df = pd.DataFrame(filas)
+    df.to_csv(DIR_A / f"recorte_{regla}.csv", index=False)
+    out = {"regla": regla, "n": len(df), "rellenos": len(rellenos),
+           "moscas_por_relleno": pd.Series(asign).value_counts().describe()[["min", "max", "mean"]].to_dict(),
+           "condiciones_omitidas_mediana": float(df.n_omitidas.median()),
+           "moscas_con_spikes_de_la_copia_en_omitidas": int((df.spikes_copia_en_omitidas > 0).sum()),
+           "por_clave": {}}
+    for clave, _ in claves:
+        x = df[f"{clave}|dif"].to_numpy()
+        ee = x.std(ddof=1) / np.sqrt(len(x))
+        ic = [float(x.mean() - 2.0 * ee), float(x.mean() + 2.0 * ee)]   # t(59) 0,975 = 2,00
+        out["por_clave"][clave] = {
+            "dif_media": float(x.mean()), "ic95": ic, "dif_max_abs": float(np.abs(x).max()),
+            "veredictos_que_cambian": int(df[f"{clave}|cambia"].sum()),
+            "cambian_fuera_de_franja": int(df[f"{clave}|cambia_fuera_franja"].sum()),
+            "sesgo_sistematico": bool((ic[0] > 0 or ic[1] < 0) and abs(x.mean()) > 0.02)}
+    reglas = [out["por_clave"][k] for k in ("original/actual", "ampliada/actual")]
+    out["recorte_valido"] = bool(all(r["cambian_fuera_de_franja"] == 0 and not r["sesgo_sistematico"] for r in reglas)
+                                 and out["moscas_con_spikes_de_la_copia_en_omitidas"] == 0)
+    (DIR_A / f"recorte_{regla}.json").write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+
+
 if __name__ == "__main__":
-    {"base": cmd_base, "nulas": cmd_nulas, "piloto": cmd_piloto}[sys.argv[1]]()
+    {"base": cmd_base, "nulas": cmd_nulas, "piloto": cmd_piloto, "control": cmd_control,
+     "recorte": cmd_recorte}[sys.argv[1]]()

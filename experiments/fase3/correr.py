@@ -58,8 +58,13 @@ def semilla_neurona(indice, modo):
     return SEMILLA + 1_000_000 + 2 * int(indice) + (1 if modo == "rapido" else 0)
 
 
-def entradas():
-    return dict(np.load(DIR_F3 / "entradas.npz"))
+def entradas(copias: str | None = None):
+    """Entradas de la batería; si existe <DIR_F3>/<copias> (por defecto copias.npz), agrega las copias (c)."""
+    d = dict(np.load(DIR_F3 / "entradas.npz"))
+    ruta = DIR_F3 / (copias or "copias.npz")
+    if ruta.exists():
+        d.update(dict(np.load(ruta)))
+    return d
 
 
 def config(d, indice: int | None):
@@ -141,7 +146,7 @@ def cmd_piloto():
                 continue
             s = semilla_neurona(i, modo_mosca)
             cu, seg = correr_mosca(mot, d, config(d, int(i)), modo_mosca, s)
-            guardar(ruta, cu, idx, modo_mosca=modo_mosca, semilla=s, segundos=seg, reemplazada=int(i),
+            guardar(ruta, cu, np.union1d(idx, [int(i)]), modo_mosca=modo_mosca, semilla=s, segundos=seg, reemplazada=int(i),
                     **MODOS[modo_mosca])
             print(f"{modo_mosca}/{etq}: {seg:.0f} s", flush=True)
 
@@ -161,5 +166,59 @@ def cmd_nulas():
         print(f"completo/nula_{k}: {seg:.0f} s", flush=True)
 
 
+def semilla_extra(indice, j):
+    """Semillas nuevas (j = 1, 2) para repetir una neurona; iguales con los dos ajustes de copia."""
+    return SEMILLA + 3_000_000 + 2 * int(indice) + 300_000 * int(j)
+
+
+def _correr_neurona(mot, d, idx, i, etq, s, fuente):
+    ruta = DIR_F3 / "moscas" / "completo" / f"{etq}.npz"
+    if ruta.exists():
+        return
+    cu, seg = correr_mosca(mot, d, config(d, int(i)), "completo", s)
+    guardar(ruta, cu, np.union1d(idx, [int(i)]), modo_mosca="completo", semilla=s, segundos=seg,
+            reemplazada=int(i), fuente_copias=fuente, **MODOS["completo"])
+    print(f"completo/{etq}: {seg:.0f} s", flush=True)
+
+
+def cmd_control():
+    """Las presinápticas de MN9 del piloto con las copias de la Fase 2 (copias_fase2.npz), misma semilla."""
+    d = entradas("copias_fase2.npz")
+    idx = np.load(DIR_F3 / "activas_ref.npy")
+    p = pd.read_csv(DIR_F3 / "piloto.csv")
+    mot = motor()
+    for i in p[p.grupo.str.startswith("mn9")].indice:
+        _correr_neurona(mot, d, idx, i, f"n{int(i)}_f2", semilla_neurona(i, "completo"), "fase2")
+
+
+def cmd_extra():
+    """Repeticiones con semillas nuevas de extra.csv (indice, fuente = reajuste | fase2, j)."""
+    idx = np.load(DIR_F3 / "activas_ref.npy")
+    ex = pd.read_csv(DIR_F3 / "extra.csv")
+    mot = motor()
+    ds = {"reajuste": entradas(), "fase2": entradas("copias_fase2.npz")}
+    for r in ex.itertuples():
+        suf = "" if r.fuente == "reajuste" else "_f2"
+        _correr_neurona(mot, ds[r.fuente], idx, r.indice, f"n{int(r.indice)}{suf}_s{int(r.j)}",
+                        semilla_extra(r.indice, r.j), r.fuente)
+
+
+def cmd_relleno():
+    """Nulas de relleno para el recorte (k = 2001 ..), separadas de las de falsas alarmas."""
+    d = entradas()
+    idx = np.load(DIR_F3 / "activas_ref.npy")
+    mot = motor()
+    for k in range(2001, 2001 + int(os.environ.get("FASE3_N_RELLENO", 20))):
+        ruta = DIR_F3 / "moscas" / "completo" / f"relleno_{k}.npz"
+        if ruta.exists():
+            continue
+        s = semilla_original(k, "completo")
+        cu, seg = correr_mosca(mot, d, config(d, None), "completo", s)
+        guardar(ruta, cu, idx, modo_mosca="completo", semilla=s, segundos=seg, reemplazada=-1,
+                **MODOS["completo"])
+        print(f"completo/relleno_{k}: {seg:.0f} s", flush=True)
+
+
 if __name__ == "__main__":
-    {"originales": cmd_originales, "piloto": cmd_piloto, "nulas": cmd_nulas}[sys.argv[1]]()
+    {"originales": cmd_originales, "piloto": cmd_piloto, "nulas": cmd_nulas, "control": cmd_control,
+     "extra": cmd_extra, "relleno": cmd_relleno}[sys.argv[1]]()
