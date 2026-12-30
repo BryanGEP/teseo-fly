@@ -18,10 +18,16 @@ que dispararon en alguna original completa, más las salidas), que escribe
 Subcomandos:
   originales            referencia (k = 0) y 12 réplicas (k = 1..12), en modo completo y rápido
   piloto                las 40 neuronas de results/fase3/piloto.csv, en modo completo y rápido
+  nulas                 50 originales más (k = 1001..1050), solo modo completo (batería ampliada)
+
+Variables de entorno (batería ampliada): FASE3_DIR=results/fase3/ampliada,
+FASE3_SEMILLA=20261231 (semillas nuevas), FASE3_MODOS=completo y
+FASE3_PILOTO=<csv con columna indice> (por defecto <FASE3_DIR>/piloto.csv).
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -35,10 +41,12 @@ import torch
 
 from motor_gpu import Ensayos, pasos
 
-DIR_F3 = RAIZ / "results" / "fase3"
+DIR_F3 = RAIZ / os.environ.get("FASE3_DIR", "results/fase3")
 LOTE = 128
 MODOS = {"completo": {"n_run": 20, "t_run_ms": 1000.0}, "rapido": {"n_run": 10, "t_run_ms": 500.0}}
-SEMILLA = 20261229
+SEMILLA = int(os.environ.get("FASE3_SEMILLA", 20261229))
+MODOS_A_CORRER = tuple(os.environ.get("FASE3_MODOS", "completo,rapido").split(","))
+N_NULAS = 50
 N_REPLICAS = 12
 
 
@@ -106,7 +114,7 @@ def motor():
 def cmd_originales():
     d = entradas()
     mot = motor()
-    for modo_mosca in ("completo", "rapido"):
+    for modo_mosca in MODOS_A_CORRER:
         for k in range(N_REPLICAS + 1):
             etq = "referencia" if k == 0 else f"original_s{k}"
             ruta = DIR_F3 / "moscas" / modo_mosca / f"{etq}.npz"
@@ -123,9 +131,9 @@ def cmd_originales():
 def cmd_piloto():
     d = entradas()
     idx = np.load(DIR_F3 / "activas_ref.npy")
-    p = pd.read_csv(DIR_F3 / "piloto.csv")
+    p = pd.read_csv(os.environ.get("FASE3_PILOTO", DIR_F3 / "piloto.csv"))
     mot = motor()
-    for modo_mosca in ("completo", "rapido"):
+    for modo_mosca in MODOS_A_CORRER:
         for i in p.indice:
             etq = f"n{int(i)}"
             ruta = DIR_F3 / "moscas" / modo_mosca / f"{etq}.npz"
@@ -138,5 +146,20 @@ def cmd_piloto():
             print(f"{modo_mosca}/{etq}: {seg:.0f} s", flush=True)
 
 
+def cmd_nulas():
+    d = entradas()
+    idx = np.load(DIR_F3 / "activas_ref.npy")
+    mot = motor()
+    for k in range(1001, 1001 + N_NULAS):
+        ruta = DIR_F3 / "moscas" / "completo" / f"nula_{k}.npz"
+        if ruta.exists():
+            continue
+        s = semilla_original(k, "completo")
+        cu, seg = correr_mosca(mot, d, config(d, None), "completo", s)
+        guardar(ruta, cu, idx, modo_mosca="completo", semilla=s, segundos=seg, reemplazada=-1,
+                **MODOS["completo"])
+        print(f"completo/nula_{k}: {seg:.0f} s", flush=True)
+
+
 if __name__ == "__main__":
-    {"originales": cmd_originales, "piloto": cmd_piloto}[sys.argv[1]]()
+    {"originales": cmd_originales, "piloto": cmd_piloto, "nulas": cmd_nulas}[sys.argv[1]]()
