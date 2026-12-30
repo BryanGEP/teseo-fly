@@ -237,3 +237,124 @@ siempre que no se esté midiendo velocidad.
 
 Las 40 moscas del piloto sirven para el mapa (misma semilla por neurona,
 mismo modo, mismo motor). Quedan 1 028, unos 41,7 h.
+
+---
+
+## Matiz: "las críticas están en la vía del gusto" es una hipótesis
+
+Las 5 neuronas del piloto que rompen salieron todas de las **presinápticas de
+MN9**, un grupo elegido justo por estar en la vía del gusto. Las 30 al azar no
+rompen, pero 30 no bastan para descartar críticas fuera de esa vía (0 de 30 es
+compatible con hasta ~10 % de críticas). Además, la batería original tiene 3 de
+sus 5 pruebas en el gusto, así que mide sobre todo esa vía. Por eso se amplía
+la batería antes del mapa.
+
+---
+
+## Batería ampliada (fijada el 29-dic-2026, antes de simular reemplazos)
+
+### Cómo se eligieron las pruebas
+
+Se buscaron circuitos con **respaldo en la literatura** (conducta o fisiología)
+y una **salida medible**, priorizando los que no son de gusto. Cada candidata se
+probó en la **mosca original** (sin reemplazos), con un criterio de "reproduce"
+fijado y subido antes de correr (`experiments/fase3/candidatas.py`, commit
+bf68bcf; resultado en `results/fase3/candidatas.json`). Entra solo si tiene
+respaldo **y** el modelo la reproduce. La elección no mira ninguna mosca
+reemplazada.
+
+**Entran (4):**
+
+| prueba | entrada | salida | respaldo | mosca original |
+|---|---|---|---|---|
+| `lplc2` (escape) | 87 LPLC2 derechas | fibra gigante (DNp01) | Ache et al. 2019, *Curr Biol* 29:1073: LPLC2 da la parte de **tamaño** de la respuesta de la fibra gigante a objetos que se acercan, y sinapsa directo sobre ella | DNp01 de 43 a 131 Hz (20→200 Hz); no responde a LC16 |
+| `lc4` (escape) | 45 LC4 derechas | fibra gigante (DNp01) | von Reyn et al. 2017, *Neuron*; Ache et al. 2019: LC4 da la parte de **velocidad** | DNp01 de 1 a 83 Hz; no responde a LC16 |
+| `lc16` (retroceso) | 68 LC16 derechas | 4 MDN | Sen et al. 2017, *Curr Biol* 27:766: LC16 activa el retroceso a través de las MDN | MDN de 0 a 16 Hz, desde 120 Hz; no responde a LPLC2 ni a LC4 |
+| `ir94e` (gusto) | 18 GRN Ir94e derechas, con azúcar fijo a 100 Hz | MN9 | Shiu et al. 2024: el modelo predice que Ir94e inhibe MN9 (Fig. 3B) y la optogenética lo confirma en la conducta (Fig. 3D) | MN9 baja de 68 a 3 Hz (Ir94e 0→200 Hz) |
+
+Matiz de `ir94e`: Shiu dice que Ir94e fuerte "no elimina" la respuesta al
+azúcar fuerte. Aquí casi la elimina, pero con azúcar a 100 Hz, no a 200.
+
+**En las tres pruebas visuales se estimulan directamente las neuronas LC/LPLC**
+con entradas de Poisson, igual que los GRN en las pruebas de gusto. **No se
+estimulan los ojos ni los fotorreceptores**: la prueba mide si la vía de la
+neurona de proyección visual a la neurona descendente sigue igual, no la visión.
+
+**Descartadas (3):**
+- **JON-F → aBN1 no responde** (Shiu et al. 2024, Fig. 5G–H, con imagen de
+  calcio). **Falló el criterio fijado:** aBN1 debía quedar por debajo de 2 Hz y
+  llega a 2,8 Hz a 200 Hz y a 5,2 Hz a 220 Hz (con JON-CE llega a 73 Hz). No se
+  cambió el criterio.
+- **Azúcar izquierdo → MN9** (Shiu et al. 2024, Fig. S1D). El modelo sí
+  muestra la simetría que describe Shiu: el azúcar izquierdo activa más la MN9
+  contralateral (50 frente a 39 Hz). Pero **en el criterio fijado las
+  etiquetas de las dos MN9 estaban al revés**, y por eso el script dijo que no
+  la reproducía. La etiqueta se corrigió **después de ver los datos**, y así
+  consta en el script y en `candidatas.json`. No entra: su respaldo es solo del
+  modelo (sin prueba experimental directa), y es otra prueba de gusto.
+- **Azúcar + agua a 40 Hz** (Shiu et al. 2024, Fig. 4E). El modelo reproduce
+  la sinergia (MN9 26 Hz frente a 5 + 0), pero la validación de Shiu es
+  indirecta (silenciar el azúcar reduce la respuesta al agua) y sería otra
+  prueba de gusto.
+
+**¿Hay buenos candidatos fuera del gusto? Sí:** los tres visuales tienen
+respaldo conductual y en el conectoma, y el modelo los reproduce con
+especificidad. Su salida son neuronas descendentes que ya estaban en la lectura
+actual (todas las motoras y descendentes).
+
+### Niveles de estímulo (4 por prueba)
+
+| prueba | niveles (Hz) |
+|---|---|
+| `lplc2` | 40, 80, 120, 200 |
+| `lc4` | 40, 80, 120, 200 |
+| `lc16` | 80, 120, 160, 200 (las MDN empiezan a responder hacia 120) |
+| `ir94e` | 40, 80, 120, 160, con azúcar fijo a 100 |
+
+Se eligieron **por costo** (16 condiciones nuevas en lugar de ~25) y **por el
+rango de respuesta de la mosca original** en la prueba candidata, antes de
+simular reemplazos. En `ir94e` se dejó fuera el nivel 0 que se había propuesto,
+porque "azúcar 100 + Ir94e 0" es idéntica a la condición `amargo@0Hz` que ya
+está en la batería. Contarla dos veces le daría el doble de peso.
+
+Batería ampliada = la original (32 condiciones) + 16 = **48 condiciones**
+(`teseo.bateria.BATERIA_AMPLIADA`). La original no cambia.
+
+### Reglas del análisis
+
+- **Se reporta siempre "batería original" y "batería ampliada".** La original
+  son las mismas 32 condiciones de la Fase 2, ahora como sublectura de las
+  moscas corridas con la ampliada. **La ampliada es la principal del mapa.**
+- **Lecturas** (cada una con su línea base): `actual`, `sin_mn9` y `amplia`
+  (todas las neuronas que disparan en alguna original completa, con la
+  batería ampliada).
+- **Línea base:** una referencia nueva y 12 réplicas de la original en GPU,
+  con semillas nuevas, solo en modo completo (el piloto mostró que el rápido no
+  sirve de filtro). Mismo método de la Fase 1: mediana de cada réplica contra
+  las otras 11.
+- **Umbrales:** el de la batería original con la lectura actual debe seguir en
+  1,0 (máximo de la línea base en [0,80; 1,00]); si no, se detiene. Los demás
+  (incluida la ampliada) son el máximo de su línea base + 0,11.
+- **Por circuito:** cada mosca se reporta también por circuito: **gusto**
+  (azúcar, amargo, agua, Ir94e), **antena** (JON-CE, todas las JON), **escape**
+  (LPLC2 y LC4, que comparten la fibra gigante) y **retroceso** (LC16 → MDN).
+  La distancia de un circuito es la rms de z sobre las características de sus
+  condiciones (lectura actual), con su propia línea base y umbral (máximo + 0,11).
+  Se dice qué circuitos y qué pruebas rompe, no solo si rompe la distancia total.
+- **Moscas nulas:** 50 originales más en GPU, con semillas nuevas, tratadas
+  como moscas reemplazadas. La fracción que cruza el umbral es la tasa de falsas
+  alarmas. Se reporta para cada batería, lectura y circuito. **Si en alguna
+  combinación de batería y lectura pasa del 5 %, se detiene y se consulta.**
+- **Elegibles:** todas las neuronas salvo las de estímulo de la batería
+  ampliada (ahora también LPLC2, LC4, LC16 e Ir94e) y las salidas.
+- **Activas:** las elegibles que disparan en alguna condición del registro de
+  la mosca original con la batería ampliada (mismo método que en la Fase 2).
+- **Copias (c):** se ajustaron con las 32 condiciones originales. Antes del
+  piloto se mide cuántas activas nuevas hay y qué tan bien predicen las copias
+  actuales las condiciones nuevas. **Si hay que reajustarlas, se explica cómo
+  afecta la comparación con la Fase 2 antes de hacerlo.**
+- **Piloto repetido:** las mismas 40 neuronas con la batería ampliada, más 20
+  al azar entre las activas nuevas, si las hay.
+- **Estimación:** si el mapa pasa de ~65 h, se propone un recorte (por ejemplo,
+  no simular las condiciones donde la neurona no dispara) solo si se comprueba
+  que no cambia el resultado.

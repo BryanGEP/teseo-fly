@@ -28,12 +28,14 @@
     "min_frec": 0.0,
     "max_frec": 39.15,
     "dosis": true,
-    "especifica": false,
+    "especifica_con_etiqueta_original": false,
+    "especifica": true,
+    "etiqueta_corregida_despues_de_ver_datos": true,
     "MN9_contralateral_vs_ipsilateral": [
-      39.15,
-      50.0
+      50.0,
+      39.15
     ],
-    "reproduce": false
+    "reproduce": true
   },
   "jo_f": {
     "aBN1_max_jo_f": 5.2,

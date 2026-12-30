@@ -17,7 +17,12 @@ CRITERIO DE "REPRODUCE" (fijado antes de correr):
   activadoras (lplc2, lc4, lc16, azucar_izq): la salida llega a >= 5 Hz en la
       frecuencia más alta, es mayor en la más alta que en la más baja, y es
       ESPECÍFICA: en DNp01 lplc2 y lc4 superan a lc16; en MDN lc16 supera a lplc2 y lc4.
-      azucar_izq además: MN9 contralateral (MN9) > MN9 ipsilateral (MN9_contra) en la más alta.
+      azucar_izq además: MN9 contralateral > MN9 ipsilateral en la más alta.
+      CORRECCIÓN HECHA DESPUÉS DE VER LOS DATOS (29-dic-2026): la versión fijada
+      tomaba como contralateral al azúcar izquierdo la MN9 de `neuronas.MN9`, pero
+      esa es la que el azúcar DERECHO activa más (Shiu la llama contralateral a
+      él). Con la convención de Shiu, la contralateral al azúcar izquierdo es
+      `neuronas.MN9_CONTRALATERAL`. La prueba no entra en la batería de todos modos.
   jo_f: aBN1 < 2 Hz en todas las frecuencias, y jo_ce_ctrl la lleva a >= 5 Hz.
   ir94e: MN9 con Ir94e a 200 Hz < MN9 con Ir94e a 0 Hz (azúcar fijo), y la
       caída es mayor que el doble del error estándar de la diferencia.
@@ -158,8 +163,10 @@ def cmd_informe():
     out["lc4"]["especifica"] = bool(dn["lc4"] > dn["lc16"])
     out["lc16"]["especifica"] = bool(md["lc16"] > md["lplc2"] and md["lc16"] > md["lc4"])
     izq = df[(df.prueba == "azucar_izq")].iloc[-1]
-    out["azucar_izq"]["especifica"] = bool(izq.MN9 > izq.MN9_contra)
-    out["azucar_izq"]["MN9_contralateral_vs_ipsilateral"] = [float(izq.MN9), float(izq.MN9_contra)]
+    out["azucar_izq"]["especifica_con_etiqueta_original"] = bool(izq.MN9 > izq.MN9_contra)
+    out["azucar_izq"]["especifica"] = bool(izq.MN9_contra > izq.MN9)  # corregido después de ver los datos
+    out["azucar_izq"]["etiqueta_corregida_despues_de_ver_datos"] = True
+    out["azucar_izq"]["MN9_contralateral_vs_ipsilateral"] = [float(izq.MN9_contra), float(izq.MN9)]
     for p in ("lplc2", "lc4", "lc16", "azucar_izq"):
         out[p]["reproduce"] = out[p]["dosis"] and out[p]["especifica"]
     jf, jc = g("jo_f", "aBN1"), g("jo_ce_ctrl", "aBN1")

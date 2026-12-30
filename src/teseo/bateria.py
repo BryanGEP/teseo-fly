@@ -71,6 +71,40 @@ BATERIA = (
 )
 
 
+# ---- Batería ampliada (Fase 3; ver notes/fase3.md). La original queda intacta.
+# Se agregan solo pruebas con respaldo en la literatura que el modelo original
+# reproduce (results/fase3/candidatas.json). 4 niveles por prueba, elegidos por
+# costo y por el rango de respuesta de la mosca original, antes de simular reemplazos.
+# En las visuales se estimulan directamente las neuronas LC/LPLC, no los ojos.
+LECTURAS_AMPLIADA = {
+    "GF_der": N.GF_DER, "GF_izq": N.GF_IZQ,
+    "MDN_der_1": N.MDN_DER[0], "MDN_der_2": N.MDN_DER[1],
+    "MDN_izq_1": N.MDN_IZQ[0], "MDN_izq_2": N.MDN_IZQ[1],
+}
+
+PRUEBAS_NUEVAS = (
+    Prueba("lplc2", "LPLC2 derechas → fibra gigante (escape; Ache et al. 2019)",
+           tuple(N.LPLC2_DER), (40, 80, 120, 200), ("GF_der", "GF_izq")),
+    Prueba("lc4", "LC4 derechas → fibra gigante (escape; von Reyn et al. 2017, Ache et al. 2019)",
+           tuple(N.LC4_DER), (40, 80, 120, 200), ("GF_der", "GF_izq")),
+    Prueba("lc16", "LC16 derechas → MDN (retroceso; Sen et al. 2017)",
+           tuple(N.LC16_DER), (80, 120, 160, 200), ("MDN_der_1", "MDN_der_2", "MDN_izq_1", "MDN_izq_2")),
+    Prueba("ir94e", "GRN Ir94e inhiben la respuesta de MN9 al azúcar (azúcar fijo a 100 Hz; Shiu et al. 2024, Fig. 3B/3D)",
+           tuple(N.IR94E_DER), (40, 80, 120, 160), ("MN9", "MN9_contra"),
+           fijo=tuple(N.AZUCAR_DER), tasa_fija=100.0),
+)
+
+BATERIA_AMPLIADA = BATERIA + PRUEBAS_NUEVAS
+
+# Circuitos para reportar por separado (Fase 3).
+CIRCUITOS = {
+    "gusto": ("azucar", "amargo", "agua", "ir94e"),
+    "antena": ("jo_ce", "jo_todas"),
+    "escape": ("lplc2", "lc4"),
+    "retroceso": ("lc16",),
+}
+
+
 def condiciones(bateria=BATERIA):
     return [c for p in bateria for c in p.condiciones()]
 
@@ -138,7 +172,7 @@ class ResultadoBateria:
                    ast.literal_eval(str(d["meta"][0])))
 
     def curva(self, prueba: Prueba, lectura: str) -> pd.DataFrame:
-        j = int(np.flatnonzero(self.salidas == LECTURAS[lectura])[0])
+        j = int(np.flatnonzero(self.salidas == {**LECTURAS, **LECTURAS_AMPLIADA}[lectura])[0])
         filas = []
         for f in prueba.freqs:
             c = self.condiciones.index(f"{prueba.nombre}@{f}Hz")
