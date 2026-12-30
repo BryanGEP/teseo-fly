@@ -449,3 +449,53 @@ En una de las réplicas originales nuevas, un solo ensayo (Ir94e a 160 Hz) tuvo
 CPU** (1 de 200 ensayos de esa condición, 3,8 veces la mediana en las salidas;
 en GPU, 0 de 200), así que es dinámica del modelo y no un error de la GPU. Las
 moscas nulas miden su efecto en las falsas alarmas. No se excluyen ensayos.
+
+---
+
+## Ensayos desbocados: definición y análisis de sensibilidad (fijado antes de ver las nulas)
+
+Escrito el 29-dic-2026, con las nulas de falsas alarmas todavía corriendo y sin
+haber mirado ninguna nula, ninguna línea base ampliada ni ninguna mosca del
+piloto ampliado.
+
+1. **Los resultados principales incluyen todos los ensayos.** Nada de lo que
+   sigue cambia el análisis principal; es una comprobación aparte.
+
+2. **Definición de "ensayo desbocado":** un ensayo cuyo **total de spikes de
+   todo el cerebro** (las neuronas guardadas más el total de las no guardadas)
+   pasa de **3 veces la mediana** de ese total en esa misma condición, calculada
+   sobre los 260 ensayos de las 13 originales de GPU (referencia y 12 réplicas).
+   Es el mismo factor que se usó para comparar CPU y GPU. Se cuentan por
+   condición en las originales, en las nulas (falsas alarmas y relleno) y en
+   las moscas con reemplazo.
+
+3. **Análisis de sensibilidad: media recortada al 10 %.** Para cada mosca,
+   condición y característica se quitan los 2 ensayos más altos y los 2 más
+   bajos de los 20, y la media y la varianza de la distancia se calculan con los
+   16 restantes (`n` = 16 en la fórmula de z). Con ese mismo método se
+   recalculan la línea base, los umbrales (mismas reglas: 1,0 para la original
+   si su máximo queda en [0,80; 1,00]; máximo + 0,11 en lo demás), las falsas
+   alarmas y los veredictos del piloto.
+   - **Por qué no la mediana:** con tasas bajas, la mayoría de las
+     características tienen 0, 1 o 2 spikes por ensayo, y la mediana entre
+     ensayos se vuelve casi siempre 0 o un entero. Se perdería la información
+     de las neuronas lentas, que son la mayoría de las salidas. La media
+     recortada conserva 16 de los 20 ensayos y elimina el ensayo desbocado, que
+     suele ser el más alto en todas las características de su condición.
+   - La varianza recortada subestima la varianza real, pero se aplica igual a
+     las réplicas, a las nulas y a las moscas, y los umbrales se recalculan con
+     el mismo método, así que la comparación es consistente.
+
+4. **¿Sube el umbral el ensayo de `original_s1`?** Se recalculan la línea base y
+   el umbral de la batería ampliada **quitando solo ese ensayo** (19 ensayos en
+   esa condición de esa réplica) y se reporta la diferencia con el umbral
+   principal. **Si algún veredicto (del piloto o de las nulas) cambia entre el
+   análisis principal y el recortado, se avisa antes del mapa.**
+
+5. **¿Algún reemplazo hace más frecuentes los desbordes?** Con la frecuencia
+   de desbordes en las originales y las nulas como referencia (p₀), para cada
+   mosca reemplazada se calcula la probabilidad binomial de ver al menos sus
+   desbordes en sus 960 ensayos. Se marca si esa probabilidad es menor que
+   0,05 dividido entre el número de moscas reemplazadas (Bonferroni). Las
+   marcadas se reportan aparte: podría ser un efecto real del reemplazo y no
+   ruido.
