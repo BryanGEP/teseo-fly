@@ -1,0 +1,39 @@
+{
+  "n_elegibles": 125803,
+  "activas_fase2_entre_elegibles": 1068,
+  "activas_ampliada": 2418,
+  "activas_nuevas": 1365,
+  "activas_fase2_que_ya_no_disparan": 15,
+  "activas_nuevas_por_clase": {
+    "central": 925,
+    "sin_anotar": 354,
+    "visual_projection": 50,
+    "optic": 23,
+    "visual_centrifugal": 10,
+    "ascending": 3
+  },
+  "viejas": {
+    "n": 1053,
+    "r2_mediano_48_cond_ajuste_fase2": 0.9681539930675115,
+    "r2_mediano_48_cond_reajuste": 0.9805886432819075,
+    "r2_mediano_32_originales_ajuste_fase2": 0.9788415217697775,
+    "r2_mediano_32_originales_reajuste": 0.9770301391535461,
+    "superan_su_tope_fase2_en_condiciones_nuevas": 125,
+    "error_absoluto_mediano_hz_condiciones_nuevas_fase2": 0.0,
+    "error_absoluto_mediano_hz_condiciones_nuevas_reajuste": 0.0,
+    "cambio_relativo_mediano_g": 0.08459048396754773
+  },
+  "nuevas": {
+    "n": 1365,
+    "tasa_media_hz_mediana": 0.10000000653478007,
+    "tasa_max_hz_mediana": 3.200000286102295,
+    "r2_mediano_reajuste": 0.9639466793962558,
+    "disparan_tambien_en_condiciones_originales": 70
+  },
+  "activas_nuevas_por_prueba": {
+    "lplc2": 640,
+    "lc4": 328,
+    "lc16": 712,
+    "ir94e": 299
+  }
+}

@@ -358,3 +358,94 @@ Batería ampliada = la original (32 condiciones) + 16 = **48 condiciones**
 - **Estimación:** si el mapa pasa de ~65 h, se propone un recorte (por ejemplo,
   no simular las condiciones donde la neurona no dispara) solo si se comprueba
   que no cambia el resultado.
+
+---
+
+## Copias, control, recorte y relleno (reglas fijadas antes del piloto ampliado)
+
+### Activas y copias
+
+- **Activas con la batería ampliada: 2 418** (registro de la original en CPU,
+  misma semilla que el registro de la Fase 2; `results/fase3/ampliada/copias.json`):
+  1 053 de las 1 068 de la Fase 2 y **1 365 nuevas**. Las nuevas son casi todas
+  lentas (tasa media mediana 0,1 Hz; máxima mediana 3,2 Hz), sobre todo
+  centrales (925) y sin anotar (354), y disparan sobre todo en las pruebas
+  visuales (LC16: 712; LPLC2: 640; LC4: 328; Ir94e: 299).
+- **15 neuronas de la Fase 2 no dispararon en este registro y quedan fuera del
+  mapa** (`results/fase3/ampliada/fuera_del_mapa.csv`). Todas son muy lentas en
+  la Fase 2: 0,002–0,005 Hz de media (1 a 3 spikes en toda la batería). Ninguna
+  está en el piloto.
+- **Las copias se reajustan** con el mismo método (ReLU con tope,
+  `tasa_filtrada_tope`) sobre las 48 condiciones, porque con los parámetros de
+  la Fase 2 las 1 365 nuevas no tendrían copia (equivaldría a silenciarlas) y
+  125 viejas superan su tope en las condiciones nuevas. En las viejas el cambio
+  es pequeño (R² mediano en las 32 condiciones originales 0,979 → 0,977;
+  pendiente, 8,5 % de cambio mediano), pero ya no son las mismas copias que en
+  la Fase 2.
+
+### 1. Control de copias
+
+- Las 10 presinápticas de MN9 del piloto se corren con las **copias de la
+  Fase 2** y con las **reajustadas**, con la **misma semilla de simulación**.
+- **"Coinciden"** = mismo veredicto en la **batería original** (lectura
+  actual, umbral 1,0) para toda neurona que quede **fuera de 0,9–1,1 en los dos
+  ajustes**.
+- Las que caigan dentro de 0,9–1,1 en alguno de los dos ajustes se repiten con
+  **2 semillas nuevas en los dos ajustes**. Se comparan las medias de las 3
+  corridas de cada ajuste contra el umbral. Si los veredictos de esas medias
+  difieren, se reporta como **sensibilidad al ajuste**.
+
+### 2. Recorte (para el mapa)
+
+- **Regla:** cada neurona se simula solo en las condiciones donde la original
+  dispara en el registro ampliado **o** su copia reajustada dispararía (tasa
+  predicha > 0 con la entrada del registro). En las demás se usan los datos de
+  una **mosca nula de relleno** (ver 4).
+- **Validación en el piloto (60 moscas completas):** para cada mosca se arma la
+  versión "recortada" reemplazando las condiciones omitidas por las de su nula
+  de relleno, y se compara con la completa en las **dos baterías** (lectura
+  actual).
+  - **Franja:** umbral ± 0,1 (0,9–1,1 en la original). Un veredicto distinto
+    **fuera de la franja** en alguna mosca invalida el recorte.
+  - **Sesgo:** se reportan la diferencia media (recortada − completa), su IC
+    del 95 % (t, 60 moscas) y la diferencia máxima. Hay **sesgo sistemático** si
+    el IC excluye el 0 **y** la diferencia media pasa de 0,02 (una quinta parte
+    del margen de 0,1).
+  - Si hay un veredicto distinto fuera de la franja o sesgo sistemático, **el
+    recorte no se usa** y se consulta.
+  - Los circuitos se reportan también, como información.
+
+### 3. ¿La copia dispara donde el recorte la omite?
+
+En las moscas completas del piloto se guardan los spikes de la neurona
+reemplazada. Se cuenta si la copia dispara en alguna condición que el recorte
+omitiría. **Si dispara en alguna, la regla se amplía** para incluir también las
+condiciones donde la original dispara en alguna de las 13 originales de GPU, y
+se vuelve a comprobar. Si aun así dispara, se consulta.
+
+### 4. Relleno
+
+- Las nulas de **falsas alarmas** (k = 1001–1050) y las de **relleno**
+  (k = 2001 en adelante) son conjuntos separados.
+- Cada mosca recibe una nula de relleno **al azar con semilla fija**
+  (20261231).
+- **Piloto:** 20 nulas de relleno para 60 moscas (3 por nula).
+- **Mapa:** 50 nulas de relleno para 2 418 neuronas (~48 por nula). Las moscas
+  que comparten una nula comparten el ruido de las condiciones omitidas, así
+  que **sus errores no son independientes**. Eso no cambia la tasa de falsas
+  alarmas de cada una, pero sí la correlación entre ellas. Las 30 nulas
+  adicionales entran en la estimación.
+
+### 5. Confirmación del mapa
+
+Siempre con **moscas completas, sin recorte**, y **2 semillas nuevas** por
+neurona que cruce el umbral. Sus horas se estiman con la fracción que rompe en
+el piloto más la tasa de falsas alarmas medida en las nulas.
+
+### Desbordes raros de actividad (observación)
+
+En una de las réplicas originales nuevas, un solo ensayo (Ir94e a 160 Hz) tuvo
+173 000 spikes frente a una mediana de 9 400. **También ocurre en el motor de
+CPU** (1 de 200 ensayos de esa condición, 3,8 veces la mediana en las salidas;
+en GPU, 0 de 200), así que es dinámica del modelo y no un error de la GPU. Las
+moscas nulas miden su efecto en las falsas alarmas. No se excluyen ensayos.
